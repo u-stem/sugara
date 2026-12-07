@@ -1,0 +1,38 @@
+{
+  "setup": [
+    "bun install --frozen-lockfile --ignore-scripts"
+  ],
+  "checks": [
+    {
+      "name": "biome-check",
+      "run": "bunx biome check apps/api/src apps/web/app apps/web/components apps/web/lib apps/mcp/src packages/shared/src"
+    },
+    {
+      "name": "lint",
+      "run": "bun run lint"
+    },
+    {
+      "name": "check-types",
+      "run": "bun run check-types"
+    },
+    {
+      "name": "test",
+      "run": "bun run test"
+    },
+    {
+      "name": "check-i18n",
+      "run": "bun run --filter @sugara/web check-i18n"
+    }
+  ],
+  "prTemplate": null,
+  "protectedPaths": [
+    ".github/**",
+    "apps/api/drizzle/**",
+    "supabase/migrations/**",
+    "apps/api/src/db/schema.ts",
+    "bun.lock",
+    "lefthook.yml",
+    "apps/desktop/src-tauri/tauri.conf.json",
+    "apps/desktop/src-tauri/capabilities/**"
+  ]
+}
