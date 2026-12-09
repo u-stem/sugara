@@ -1,0 +1,10 @@
+{
+  "setup": ["bun install --frozen-lockfile --ignore-scripts"],
+  "checks": [
+    { "name": "lint", "run": "bun run lint" },
+    { "name": "check-types", "run": "bun run check-types" },
+    { "name": "test", "run": "bun run test" },
+    { "name": "check-i18n", "run": "bun run --filter @sugara/web check-i18n" }
+  ],
+  "protectedPaths": ["apps/desktop/src-tauri/tauri.conf.json"]
+}
