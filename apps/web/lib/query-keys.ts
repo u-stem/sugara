@@ -71,6 +71,9 @@ export const queryKeys = {
     users: () => ["admin", "users"] as const,
     announcement: () => ["admin", "announcement"] as const,
   },
+  announcement: {
+    all: ["announcement"] as const,
+  },
   publicSettings: {
     all: ["public-settings"] as const,
   },

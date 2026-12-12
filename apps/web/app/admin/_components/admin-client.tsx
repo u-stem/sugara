@@ -111,6 +111,8 @@ function AnnouncementSection() {
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(queryKeys.admin.announcement(), updated);
+      // Keep the cached site-wide banner in sync instead of waiting for it to go stale.
+      queryClient.setQueryData(queryKeys.announcement.all, updated);
       toast.success(updated.message ? "アナウンスを設定しました" : "アナウンスをクリアしました");
     },
     onError: () => toast.error("アナウンスの更新に失敗しました"),
