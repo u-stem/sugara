@@ -64,6 +64,16 @@ const nextConfig: NextConfig = {
     // Next.js blocks private IPs (127.0.0.1) for SSRF prevention
     unoptimized: process.env.NODE_ENV === "development",
   },
+  webpack: (webpackConfig) => {
+    // unzipper (via exceljs) requires this optional peer lazily inside its S3
+    // helper, which we never call. It is not installed, so webpack must not try
+    // to resolve it when bundling exceljs for the server.
+    webpackConfig.resolve.alias = {
+      ...webpackConfig.resolve.alias,
+      "@aws-sdk/client-s3": false,
+    };
+    return webpackConfig;
+  },
   headers: async () => [
     {
       source: "/(.*)",
