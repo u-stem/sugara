@@ -19,13 +19,64 @@ vi.mock("@/components/scroll-to-top", () => ({
 vi.mock("./day-memo-editor", () => ({ DayMemoEditor: () => null }));
 vi.mock("./day-tabs", () => ({ DayTabs: () => <div data-testid="day-tabs" /> }));
 vi.mock("./pattern-tabs", () => ({ PatternTabs: () => null }));
-vi.mock("./poll-tab", () => ({ PollTab: () => <div data-testid="poll-tab" /> }));
+const mockPollTab = vi.fn();
+vi.mock("./poll-tab", () => ({
+  PollTab: (props: Record<string, unknown>) => {
+    mockPollTab(props);
+    return <div data-testid="poll-tab" />;
+  },
+}));
+
+const weather: ScheduleTabProps["weather"] = {
+  editingDayId: null,
+  weather: { weatherType: null, weatherTypeSecondary: null, tempHigh: null, tempLow: null },
+  setWeather: vi.fn(),
+  saving: false,
+  startEdit: vi.fn(),
+  cancelEdit: vi.fn(),
+  save: vi.fn(),
+};
+const memo: ScheduleTabProps["memo"] = {
+  editingDayId: null,
+  text: "",
+  setText: vi.fn(),
+  saving: false,
+  startEdit: vi.fn(),
+  cancelEdit: vi.fn(),
+  save: vi.fn(),
+};
 
 const day: TripResponse["days"][number] = {
   id: "d1",
   dayNumber: 1,
   date: "2025-04-01",
   patterns: [{ id: "p1", label: "Default", isDefault: true, sortOrder: 0, schedules: [] }],
+};
+
+const patternOps: ScheduleTabProps["patternOps"] = {
+  add: {
+    open: false,
+    setOpen: vi.fn(),
+    label: "",
+    setLabel: vi.fn(),
+    loading: false,
+    submit: vi.fn(),
+  },
+  rename: {
+    target: null,
+    setOpen: vi.fn(),
+    label: "",
+    setLabel: vi.fn(),
+    submit: vi.fn(),
+    start: vi.fn(),
+  },
+  deleteTarget: null,
+  setDeleteTarget: vi.fn(),
+  overwriteSource: null,
+  setOverwriteSource: vi.fn(),
+  handleDuplicate: vi.fn(),
+  handleDelete: vi.fn(),
+  handleOverwrite: vi.fn(),
 };
 
 function makeTrip(overrides: Partial<TripResponse> = {}): TripResponse {
@@ -53,7 +104,7 @@ function makeTrip(overrides: Partial<TripResponse> = {}): TripResponse {
 }
 
 function renderTab(overrides: Partial<ScheduleTabProps> = {}) {
-  const props = {
+  const props: ScheduleTabProps = {
     variant: "desktop",
     isLg: true,
     trip: makeTrip(),
@@ -74,6 +125,9 @@ function renderTab(overrides: Partial<ScheduleTabProps> = {}) {
     overScheduleId: null,
     overUpperHalf: false,
     onReorderSchedule: vi.fn(),
+    weather,
+    memo,
+    patternOps,
     addScheduleOpen: true,
     onAddScheduleOpenChange: vi.fn(),
     addPollOptionOpen: false,
@@ -82,8 +136,7 @@ function renderTab(overrides: Partial<ScheduleTabProps> = {}) {
     scheduleLimitMessage: "",
     onSaveToBookmark: undefined,
     ...overrides,
-    // The day editors are mocked, so their hook objects are never read
-  } as ScheduleTabProps;
+  };
   return { props, ...renderWithIntl(<ScheduleTab {...props} />) };
 }
 
@@ -141,6 +194,18 @@ describe("ScheduleTab", () => {
     });
     expect(screen.getByTestId("poll-tab")).toBeDefined();
     expect(screen.queryByTestId("day-timeline")).toBeNull();
+  });
+
+  it("returns to the first day once the poll is confirmed", () => {
+    const { props } = renderTab({
+      trip: makeTrip({ poll: { id: "poll-1" } as TripResponse["poll"] }),
+      selectedDay: POLL_DAY_INDEX,
+      currentDay: null,
+      currentPattern: null,
+    });
+    const pollProps = mockPollTab.mock.lastCall?.[0] as { onConfirmed: () => void };
+    pollProps.onConfirmed();
+    expect(props.onSelectDay).toHaveBeenCalledWith(0);
   });
 
   it("shows the scheduling status when there is no day to show", () => {

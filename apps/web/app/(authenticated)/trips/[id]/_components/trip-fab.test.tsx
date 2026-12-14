@@ -83,6 +83,16 @@ describe("TripFab", () => {
     expect(handlers[handler]).toHaveBeenCalledTimes(1);
   });
 
+  // The map tab has nothing to add, yet the button has always been shown there
+  // with the souvenir label. Pinned so that hiding it is a deliberate change.
+  it("still shows an inert button on the map tab", () => {
+    const handlers = renderFab({ mobileTab: "map" });
+    fireEvent.click(screen.getByRole("button", { name: "お土産を追加" }));
+    for (const handler of Object.values(handlers)) {
+      expect(handler).not.toHaveBeenCalled();
+    }
+  });
+
   it.each([
     ["viewer", { canEdit: false }],
     ["offline", { online: false }],
