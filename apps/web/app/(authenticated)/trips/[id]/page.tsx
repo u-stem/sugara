@@ -98,8 +98,8 @@ export default function TripDetailPage() {
   const scheduleLimitMessage = tm("limitSchedules", { max: MAX_SCHEDULES_PER_TRIP });
   const onSaveToBookmark = canEdit && online ? bookmarkSave.saveToBookmark : undefined;
 
-  function renderTrip(trip: TripResponse) {
-    const hasDays = trip.days.length > 0;
+  function renderTrip(loadedTrip: TripResponse) {
+    const hasDays = loadedTrip.days.length > 0;
     const disabled = !online || !canEdit;
     const candidateProps = {
       tripId,
@@ -111,9 +111,9 @@ export default function TripDetailPage() {
       disabled,
       scheduleLimitReached,
       scheduleLimitMessage,
-      maxEndDayOffset: Math.max(0, trip.days.length - 1),
+      maxEndDayOffset: Math.max(0, loadedTrip.days.length - 1),
       onSaveToBookmark,
-      currency: trip.currency,
+      currency: loadedTrip.currency,
     };
     const mapProps = {
       tripId,
@@ -123,7 +123,7 @@ export default function TripDetailPage() {
     };
     const scheduleTabProps: Omit<ScheduleTabProps, "variant"> = {
       isLg,
-      trip,
+      trip: loadedTrip,
       tripId,
       selectedDay,
       onSelectDay: ui.setSelectedDay,
@@ -154,11 +154,11 @@ export default function TripDetailPage() {
     };
 
     return (
-      <MapsProvider enabled={trip.mapsEnabled}>
+      <MapsProvider enabled={loadedTrip.mapsEnabled}>
         <SelectionProvider value={ops.selectionValue}>
           <div className="mt-4">
             <TripHeader
-              trip={trip}
+              trip={loadedTrip}
               tripId={tripId}
               otherPresence={otherPresence}
               isConnected={realtime.isConnected}
@@ -168,20 +168,20 @@ export default function TripDetailPage() {
               onEditOpen={() => ui.setEditOpen(true)}
               onOpenBookmarks={isGuest ? undefined : () => ui.setMobileTab("bookmarks")}
               onOpenActivity={() => ui.setMobileTab("activity")}
-              onOpenMap={trip.mapsEnabled ? () => ui.setMobileTab("map") : undefined}
+              onOpenMap={loadedTrip.mapsEnabled ? () => ui.setMobileTab("map") : undefined}
               onReaction={realtime.sendReaction}
               cooldown={realtime.cooldown}
             />
             <EditTripDialog
               tripId={tripId}
-              title={trip.title}
-              destination={trip.destination}
-              startDate={trip.startDate}
-              endDate={trip.endDate}
-              coverImageUrl={trip.coverImageUrl}
-              coverImagePosition={trip.coverImagePosition}
-              currency={(trip.currency ?? "JPY") as CurrencyCode}
-              expenseCount={trip.expenseCount ?? 0}
+              title={loadedTrip.title}
+              destination={loadedTrip.destination}
+              startDate={loadedTrip.startDate}
+              endDate={loadedTrip.endDate}
+              coverImageUrl={loadedTrip.coverImageUrl}
+              coverImagePosition={loadedTrip.coverImagePosition}
+              currency={(loadedTrip.currency ?? "JPY") as CurrencyCode}
+              expenseCount={loadedTrip.expenseCount ?? 0}
               open={ui.editOpen}
               onOpenChange={ui.setEditOpen}
               onUpdate={onMutate}
@@ -216,7 +216,7 @@ export default function TripDetailPage() {
                   onAddSouvenirOpenChange={ui.setAddSouvenirOpen}
                   overCandidateId={dnd.activeDragItem ? dnd.overCandidateId : null}
                   hasDays={hasDays}
-                  mapsEnabled={trip.mapsEnabled}
+                  mapsEnabled={loadedTrip.mapsEnabled}
                 />
               </div>
             </TripDndContext>
@@ -226,7 +226,7 @@ export default function TripDetailPage() {
               isPollSelected={ui.isPollSelected}
               canEdit={canEdit}
               online={online}
-              canAddPollOption={isOwnerRole(trip.role) && pollData?.status === "open"}
+              canAddPollOption={isOwnerRole(loadedTrip.role) && pollData?.status === "open"}
               scheduleLimitReached={scheduleLimitReached}
               scheduleLimitMessage={scheduleLimitMessage}
               onAddSchedule={() => ui.setAddScheduleOpen(true)}

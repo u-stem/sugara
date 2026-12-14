@@ -43,6 +43,23 @@ export function useTripDetailState(trip: TripResponse | undefined) {
     setSelectedPattern((prev) => ({ ...prev, [dayId]: index }));
   }, []);
 
+  // Moves the current day's pattern one step, staying inside its pattern list
+  const stepPattern = useCallback(
+    (direction: "prev" | "next") => {
+      if (!currentDay) return;
+      const dayId = currentDay.id;
+      const maxIndex = currentDay.patterns.length - 1;
+      setSelectedPattern((prev) => {
+        const index = prev[dayId] ?? 0;
+        return {
+          ...prev,
+          [dayId]: direction === "prev" ? Math.max(0, index - 1) : Math.min(maxIndex, index + 1),
+        };
+      });
+    },
+    [currentDay],
+  );
+
   // Show poll tab by default for scheduling trips
   useEffect(() => {
     if (trip?.status === "scheduling" && trip.poll) {
@@ -66,8 +83,8 @@ export function useTripDetailState(trip: TripResponse | undefined) {
     selectedDay,
     setSelectedDay,
     isPollSelected: selectedDay === POLL_DAY_INDEX,
-    setSelectedPattern,
     selectPattern,
+    stepPattern,
     mobileTab,
     setMobileTab,
     rightPanelTab,

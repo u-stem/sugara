@@ -70,6 +70,32 @@ describe("useTripDetailState", () => {
     expect(result.current.currentPattern?.id).toBe("d1-p2");
   });
 
+  it("steps through the current day's patterns without leaving the list", () => {
+    const { result } = renderHook(() => useTripDetailState(makeTrip()));
+    act(() => result.current.stepPattern("prev"));
+    expect(result.current.currentPatternIndex).toBe(0);
+
+    act(() => result.current.stepPattern("next"));
+    expect(result.current.currentPattern?.id).toBe("d1-p2");
+
+    act(() => result.current.stepPattern("next"));
+    expect(result.current.currentPatternIndex).toBe(1);
+
+    act(() => result.current.setSelectedDay(1));
+    expect(result.current.currentPatternIndex).toBe(0);
+
+    act(() => result.current.stepPattern("prev"));
+    act(() => result.current.setSelectedDay(0));
+    expect(result.current.currentPatternIndex).toBe(1);
+  });
+
+  it("ignores pattern steps while no day is showing", () => {
+    const { result } = renderHook(() => useTripDetailState(makeTrip({ days: [] })));
+    act(() => result.current.stepPattern("next"));
+    expect(result.current.currentPatternIndex).toBe(0);
+    expect(result.current.currentPattern).toBeNull();
+  });
+
   it("opens the poll by default for a trip that is still scheduling", () => {
     const trip = makeTrip({
       status: "scheduling",

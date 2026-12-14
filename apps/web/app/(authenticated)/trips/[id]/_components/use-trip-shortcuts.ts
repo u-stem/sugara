@@ -43,10 +43,9 @@ export function useTripShortcuts({
 }) {
   const tsc = useTranslations("shortcuts");
   const {
-    currentDay,
     selectedDay,
     setSelectedDay,
-    setSelectedPattern,
+    stepPattern,
     setRightPanelTab,
     setAddScheduleOpen,
     setAddCandidateOpen,
@@ -140,12 +139,7 @@ export function useTripShortcuts({
     "{",
     () => {
       if (isDialogOpen()) return;
-      if (!currentDay) return;
-      const dayId = currentDay.id;
-      setSelectedPattern((prev) => ({
-        ...prev,
-        [dayId]: Math.max(0, (prev[dayId] ?? 0) - 1),
-      }));
+      stepPattern("prev");
     },
     { useKey: true },
   );
@@ -153,13 +147,7 @@ export function useTripShortcuts({
     "}",
     () => {
       if (isDialogOpen()) return;
-      if (!currentDay) return;
-      const dayId = currentDay.id;
-      const maxIndex = currentDay.patterns.length - 1;
-      setSelectedPattern((prev) => ({
-        ...prev,
-        [dayId]: Math.min(maxIndex, (prev[dayId] ?? 0) + 1),
-      }));
+      stepPattern("next");
     },
     { useKey: true },
   );
