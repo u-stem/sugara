@@ -3,15 +3,33 @@ import { act, cleanup, fireEvent, renderHook } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ShortcutGroup } from "@/components/shortcut-help-dialog";
 import messages from "@/messages/ja.json";
 import { POLL_DAY_INDEX, useTripDetailState } from "./use-trip-detail-state";
 import { useTripShortcuts } from "./use-trip-shortcuts";
 
 const mockOpenHelp = vi.fn();
+const mockRegisterShortcuts = vi.fn<(groups: ShortcutGroup[]) => void>();
 vi.mock("@/lib/shortcut-help-context", () => ({
   useShortcutHelp: () => ({ open: mockOpenHelp }),
-  useRegisterShortcuts: vi.fn(),
+  useRegisterShortcuts: (groups: ShortcutGroup[]) => mockRegisterShortcuts(groups),
 }));
+
+function helpGroupNames() {
+  return (mockRegisterShortcuts.mock.lastCall?.[0] ?? []).map((group) => group.group);
+}
+
+function helpKeys() {
+  return (mockRegisterShortcuts.mock.lastCall?.[0] ?? []).flatMap((group) =>
+    group.items.map((item) => item.key),
+  );
+}
+
+function openDialog() {
+  const dialog = document.createElement("div");
+  dialog.setAttribute("role", "dialog");
+  document.body.append(dialog);
+}
 
 function makeDay(id: string, dayNumber: number): TripResponse["days"][number] {
   return {
@@ -280,9 +298,7 @@ describe("useTripShortcuts", () => {
 
   it("ignores navigation and action keys while a dialog is open", () => {
     const { result } = renderShortcuts();
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    document.body.append(dialog);
+    openDialog();
 
     for (const key of ["2", "]", "}", "a", "c", "s", "e"]) press(key);
     press("g");
@@ -294,6 +310,67 @@ describe("useTripShortcuts", () => {
     expect(result.current.addSouvenirOpen).toBe(false);
     expect(result.current.editOpen).toBe(false);
     expect(result.current.rightPanelTab).toBe("candidates");
+  });
+
+  it("ignores the backward and poll keys while a dialog is open", () => {
+    const trip = makeTrip({ poll: { id: "poll-1" } as TripResponse["poll"] });
+    const { result } = renderShortcuts({ trip });
+    // Move off the first day and pattern first, so that each key would change
+    // something if it were not ignored
+    press("2");
+    press("}");
+    openDialog();
+
+    for (const key of ["1", "[", "{", "p"]) press(key);
+    expect(result.current.selectedDay).toBe(1);
+    expect(result.current.currentPatternIndex).toBe(1);
+  });
+
+  describe("shortcut help", () => {
+    it("lists every entry for an editor on lg when the trip has a poll and maps", () => {
+      const trip = makeTrip({ poll: { id: "poll-1" } as TripResponse["poll"], mapsEnabled: true });
+      renderShortcuts({ trip });
+      expect(helpGroupNames()).toEqual([
+        messages.shortcuts.navigation,
+        messages.shortcuts.pattern,
+        messages.shortcuts.actions,
+        messages.shortcuts.panel,
+      ]);
+      expect(helpKeys()).toEqual([
+        ...["1-9", "[", "]", "p"],
+        ...["{", "}"],
+        ...["a", "c", "s", "e"],
+        ...["g c", "g x", "g s", "g l", "g b", "g m"],
+      ]);
+    });
+
+    it("leaves the actions out for a viewer", () => {
+      renderShortcuts({ canEdit: false });
+      expect(helpGroupNames()).toEqual([
+        messages.shortcuts.navigation,
+        messages.shortcuts.pattern,
+        messages.shortcuts.panel,
+      ]);
+    });
+
+    it("leaves the panel sequences out below lg", () => {
+      renderShortcuts({ isLg: false });
+      expect(helpGroupNames()).toEqual([
+        messages.shortcuts.navigation,
+        messages.shortcuts.pattern,
+        messages.shortcuts.actions,
+      ]);
+    });
+
+    it("leaves out the poll and map of a trip without them and the bookmarks of a guest", () => {
+      renderShortcuts({ isGuest: true });
+      expect(helpKeys()).toEqual([
+        ...["1-9", "[", "]"],
+        ...["{", "}"],
+        ...["a", "c", "s", "e"],
+        ...["g c", "g x", "g s", "g l"],
+      ]);
+    });
   });
 
   it("opens the shortcut help with ?", () => {

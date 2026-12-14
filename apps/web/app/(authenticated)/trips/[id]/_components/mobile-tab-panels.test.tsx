@@ -65,6 +65,15 @@ function makeUi(overrides: Partial<Props["ui"]> = {}): Props["ui"] {
   };
 }
 
+const defaultCandidateProps: Props["candidateProps"] = {
+  tripId: "trip-1",
+  candidates: [],
+  currentDayId: "day-1",
+  currentPatternId: "pattern-1",
+  onRefresh: vi.fn(),
+  onCacheWritten: vi.fn(),
+};
+
 function renderPanels(overrides: Partial<Props> = {}) {
   const props: Props = {
     ui: makeUi(),
@@ -77,14 +86,7 @@ function renderPanels(overrides: Partial<Props> = {}) {
     onMutate: vi.fn(),
     // The schedule tab is stubbed, so only the identity of its props matters
     scheduleTabProps: {} as Props["scheduleTabProps"],
-    candidateProps: {
-      tripId: "trip-1",
-      candidates: [],
-      currentDayId: "day-1",
-      currentPatternId: "pattern-1",
-      onRefresh: vi.fn(),
-      onCacheWritten: vi.fn(),
-    },
+    candidateProps: defaultCandidateProps,
     mapProps: { tripId: "trip-1", currentDaySchedules: [], allSchedules: [], online: true },
     ...overrides,
   };
@@ -126,8 +128,7 @@ describe("MobileTabPanels", () => {
 
   it("badges the candidates tab with the number of candidates", () => {
     const candidates = [{ id: "c1" }, { id: "c2" }] as TripResponse["candidates"];
-    const { props } = renderPanels();
-    renderPanels({ candidateProps: { ...props.candidateProps, candidates } });
+    renderPanels({ candidateProps: { ...defaultCandidateProps, candidates } });
     const tabs = mockSwipeTabs.mock.lastCall?.[0].tabs ?? [];
     expect(tabs.map((tab) => tab.id)).toEqual(["schedule", "candidates", "expenses", "souvenirs"]);
     expect(tabs.find((tab) => tab.id === "candidates")?.badge).toBe(2);
