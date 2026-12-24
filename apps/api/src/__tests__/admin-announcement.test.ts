@@ -101,6 +101,21 @@ describe("POST /api/admin/announcement", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 when the JSON body is null", async () => {
+    process.env.VERCEL_API_TOKEN = "token";
+    process.env.GLOBAL_CONFIG_ID = "gcfg_xxx";
+    mockGetSession.mockResolvedValue({
+      user: ADMIN_USER,
+      session: { id: "session-1" },
+    });
+    const res = await app.request("/api/admin/announcement", {
+      method: "POST",
+      body: "null",
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("updates Global Config and returns message", async () => {
     process.env.VERCEL_API_TOKEN = "token";
     process.env.GLOBAL_CONFIG_ID = "gcfg_xxx";

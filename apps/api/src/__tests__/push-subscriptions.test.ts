@@ -80,6 +80,16 @@ describe("Push subscription routes", () => {
     expect(mockDbDelete).toHaveBeenCalled();
   });
 
+  it("DELETE /api/push-subscriptions は本文が null なら 400 を返す", async () => {
+    const app = createTestApp(pushSubscriptionRoutes, "/api/push-subscriptions");
+    const res = await app.request("/api/push-subscriptions", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: "null",
+    });
+    expect(res.status).toBe(400);
+  });
+
   describe("GET /api/push-subscriptions/preferences", () => {
     it("既存サブスクリプションの preferences を全 type 展開して返す", async () => {
       mockDbQuery.pushSubscriptions.findFirst.mockResolvedValue({

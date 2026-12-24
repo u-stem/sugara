@@ -8,6 +8,7 @@ import { and, asc, count, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { db } from "../db/index";
 import { pushSubscriptions } from "../db/schema";
+import { bodyFields } from "../lib/body-fields";
 import { ERROR_MSG } from "../lib/constants";
 import { requireAuth } from "../middleware/auth";
 import type { AppEnv } from "../types";
@@ -65,8 +66,7 @@ pushSubscriptionRoutes.post("/", async (c) => {
 // DELETE /api/push-subscriptions - 購読を削除（ログアウト時）
 pushSubscriptionRoutes.delete("/", async (c) => {
   const user = c.get("user");
-  const body = await c.req.json();
-  const { endpoint } = body as Record<string, unknown>;
+  const { endpoint } = bodyFields(await c.req.json());
   if (typeof endpoint !== "string" || !URL.canParse(endpoint)) {
     return c.json({ error: "Invalid endpoint URL" }, 400);
   }

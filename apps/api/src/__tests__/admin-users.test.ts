@@ -151,6 +151,19 @@ describe("PATCH /api/admin/users/:userId/trip-limit", () => {
     expect(res.status).toBe(400);
   });
 
+  it("本文が null なら 400 を返す", async () => {
+    mockGetSession.mockResolvedValue({
+      user: ADMIN_USER,
+      session: { id: "session-1" },
+    });
+    const res = await app.request("/api/admin/users/user-target/trip-limit", {
+      method: "PATCH",
+      body: "null",
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("存在しないユーザーなら 404 を返す", async () => {
     mockGetSession.mockResolvedValue({
       user: ADMIN_USER,
