@@ -40,9 +40,11 @@ import {
   confirmCandidateAssigned,
   moveCandidateToSchedule,
   removeCandidate,
+  revertCandidateAssign,
   setCandidateReaction,
   toScheduleResponse,
 } from "@/lib/trip-cache";
+import { interruptTripFetch, resumeTripFetch } from "@/lib/trip-fetch";
 import { CandidateList } from "./candidate-list";
 
 const AddCandidateDialog = dynamic(() =>
@@ -146,7 +148,7 @@ export function CandidatePanel({
     const targetDayId = dayId ?? currentDayId;
     const targetPatternId = patternId ?? currentPatternId;
     if (!targetDayId || !targetPatternId) return;
-    await queryClient.cancelQueries({ queryKey: cacheKey });
+    let interrupted = await interruptTripFetch(queryClient, tripId);
     const prev = queryClient.getQueryData<TripResponse>(cacheKey);
     if (prev) {
       queryClient.setQueryData(
@@ -164,18 +166,28 @@ export function CandidatePanel({
       // Reconcile the optimistic move with the server row (sortOrder,
       // updatedAt) and skip the refetch (#155). A trip GET started during the
       // round-trip may hold a pre-assign snapshot, so stop it first.
-      await queryClient.cancelQueries({ queryKey: cacheKey });
+      if (await interruptTripFetch(queryClient, tripId)) interrupted = true;
+      const applyAssigned = (trip: TripResponse) =>
+        confirmCandidateAssigned(trip, targetPatternId, toScheduleResponse(assigned));
       const fresh = queryClient.getQueryData<TripResponse>(cacheKey);
-      const confirmed =
-        fresh && confirmCandidateAssigned(fresh, targetPatternId, toScheduleResponse(assigned));
+      const confirmed = fresh && applyAssigned(fresh);
       if (confirmed) {
         queryClient.setQueryData(cacheKey, confirmed);
         onCacheWritten();
+        if (interrupted) void resumeTripFetch(queryClient, tripId, applyAssigned);
       } else {
         onRefresh();
       }
     } catch {
-      if (prev) queryClient.setQueryData(cacheKey, prev);
+      // Undo only this move: restoring `prev` wholesale would drop other
+      // mutations confirmed meanwhile, and nothing refetches them back.
+      const candidate = prev?.candidates.find((c) => c.id === spotId);
+      if (candidate) {
+        queryClient.setQueryData<TripResponse>(cacheKey, (current) =>
+          current ? revertCandidateAssign(current, candidate) : prev,
+        );
+      }
+      if (interrupted) void resumeTripFetch(queryClient, tripId);
       toast.error(tm("candidateAssignFailed"));
     }
   }

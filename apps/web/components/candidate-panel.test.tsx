@@ -174,6 +174,20 @@ function readTrip(queryClient: QueryClient): TripResponse {
   return trip;
 }
 
+const other = makeCandidate({ id: "c9", name: "Other", sortOrder: 9 });
+
+// A refetch carrying another member's change is in flight; it never settles on
+// its own. Later GETs carry that change but still lag behind our mutation.
+function startRefetchForOtherChange(queryClient: QueryClient) {
+  fetchTrip.mockReturnValueOnce(new Promise<TripResponse>(() => {}));
+  fetchTrip.mockImplementation(async () => ({
+    ...makeTrip(),
+    scheduleCount: 3,
+    candidates: [...makeTrip().candidates, other],
+  }));
+  void queryClient.invalidateQueries({ queryKey: DETAIL_KEY, exact: true });
+}
+
 async function assign(isMobile: boolean) {
   const trigger = screen.getByRole("button", { name: "Candidateのメニュー" });
   if (isMobile) fireEvent.click(trigger);
@@ -261,12 +275,16 @@ describe.each([
         queryClient.removeQueries({ queryKey: DETAIL_KEY, exact: true });
         return row;
       });
-      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      fetchTrip.mockResolvedValue({ ...makeTrip(), candidates: [] });
 
       await assign(isMobile);
 
       await waitFor(() => expect(broadcastChange).toHaveBeenCalledTimes(1));
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: DETAIL_KEY });
+      await waitFor(() => expect(readTrip(queryClient).candidates).toEqual([]));
+      expect(fetchTrip).toHaveBeenCalled();
+      await waitFor(() =>
+        expect(screen.queryByRole("button", { name: "Candidateのメニュー" })).toBeNull(),
+      );
     });
 
     it("discards a trip GET still in flight when the response arrives", async () => {
@@ -288,6 +306,82 @@ describe.each([
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(readTrip(queryClient).candidates).toEqual([]);
+    });
+  });
+
+  describe("assign alongside other changes", () => {
+    const row = makeSchedule({
+      id: "c1",
+      sortOrder: 4,
+      updatedAt: "2026-06-13T01:00:00.000Z",
+    });
+
+    it.each(["before the click", "during the round-trip"])(
+      "still picks up a refetch that started %s",
+      async (timing) => {
+        const queryClient = renderPanel({ isMobile });
+        if (timing === "before the click") startRefetchForOtherChange(queryClient);
+        mockApi.mockImplementation(async () => {
+          if (timing === "during the round-trip") startRefetchForOtherChange(queryClient);
+          return row;
+        });
+
+        await assign(isMobile);
+
+        await waitFor(() => expect(readTrip(queryClient).candidates).toEqual([other]));
+        expect(readTrip(queryClient).days[0].patterns[0].schedules).toContainEqual(row);
+      },
+    );
+
+    it("still picks up an interrupted refetch when the request fails", async () => {
+      const queryClient = renderPanel({ isMobile });
+      startRefetchForOtherChange(queryClient);
+      mockApi.mockRejectedValue(new Error("boom"));
+
+      await assign(isMobile);
+
+      await waitFor(() =>
+        expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c9"]),
+      );
+    });
+
+    it("leaves other trip queries running", async () => {
+      const queryClient = renderPanel({ isMobile });
+      let resolveMembers = (_: string[]) => {};
+      const membersKey = queryKeys.trips.members(TRIP_ID);
+      const members = queryClient.fetchQuery({
+        queryKey: membersKey,
+        queryFn: () =>
+          new Promise<string[]>((resolve) => {
+            resolveMembers = resolve;
+          }),
+      });
+      members.catch(() => {});
+      mockApi.mockResolvedValue(row);
+
+      await assign(isMobile);
+      await waitFor(() => expect(broadcastChange).toHaveBeenCalledTimes(1));
+      resolveMembers(["m1"]);
+
+      await waitFor(() => expect(queryClient.getQueryData(membersKey)).toEqual(["m1"]));
+    });
+
+    it("keeps a change that succeeded meanwhile when the request fails", async () => {
+      const queryClient = renderPanel({ isMobile });
+      mockApi.mockImplementation(async () => {
+        queryClient.setQueryData<TripResponse>(
+          DETAIL_KEY,
+          (old) => old && { ...old, candidates: [...old.candidates, other] },
+        );
+        throw new Error("boom");
+      });
+
+      await assign(isMobile);
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+      const trip = readTrip(queryClient);
+      expect(trip.candidates).toEqual([...makeTrip().candidates, other]);
+      expect(trip.days).toEqual(makeTrip().days);
     });
   });
 
@@ -321,12 +415,18 @@ describe.each([
         queryClient.removeQueries({ queryKey: DETAIL_KEY, exact: true });
         return row;
       });
-      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const added = makeCandidate({ id: "c2", name: "Server name", sortOrder: 7 });
+      fetchTrip.mockResolvedValue({
+        ...makeTrip(),
+        candidates: [...makeTrip().candidates, added],
+      });
 
       await add();
 
       await waitFor(() => expect(broadcastChange).toHaveBeenCalledTimes(1));
-      expect(invalidate).toHaveBeenCalledWith({ queryKey: DETAIL_KEY });
+      await waitFor(() => expect(readTrip(queryClient).candidates).toContainEqual(added));
+      expect(fetchTrip).toHaveBeenCalled();
+      expect(await screen.findByText("Server name")).toBeDefined();
     });
 
     it("discards a trip GET still in flight when the response arrives", async () => {
@@ -348,6 +448,20 @@ describe.each([
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c2"]);
+    });
+
+    it("still picks up a refetch that started during the round-trip", async () => {
+      const queryClient = renderPanel({ isMobile, addOpen: true });
+      mockApi.mockImplementation(async () => {
+        startRefetchForOtherChange(queryClient);
+        return row;
+      });
+
+      await add();
+
+      await waitFor(() =>
+        expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c2", "c9"]),
+      );
     });
   });
 });

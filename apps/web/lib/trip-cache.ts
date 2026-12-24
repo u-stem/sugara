@@ -213,18 +213,22 @@ export function reorderCandidates(trip: TripResponse, scheduleIds: string[]): Tr
   return { ...trip, candidates: reordered };
 }
 
+/** Find a row wherever it currently sits: the candidates or any pattern. */
+function findCachedRow(trip: TripResponse, id: string): ScheduleResponse | undefined {
+  const scheduled = trip.days.flatMap((d) => d.patterns).flatMap((p) => p.schedules);
+  return [...trip.candidates, ...scheduled].find((s) => s.id === id);
+}
+
 // --- Candidate operations (trip.candidates) ---
 
 /**
  * Apply a confirmed candidate create to the cached trip, ordered by sortOrder
  * like the trip GET. A refetch triggered by another member can deliver the row
- * before the create response is handled, so an already-cached row is replaced
- * rather than duplicated.
+ * before the create response is handled, possibly already edited or assigned to
+ * a day. A cached row is never older than the create, so it is left alone.
  */
 export function addCandidate(trip: TripResponse, candidate: CandidateResponse): TripResponse {
-  if (trip.candidates.some((c) => c.id === candidate.id)) {
-    return updateCandidate(trip, candidate.id, candidate);
-  }
+  if (findCachedRow(trip, candidate.id)) return trip;
   return {
     ...trip,
     scheduleCount: trip.scheduleCount + 1,
@@ -330,7 +334,9 @@ export function moveScheduleToCandidate(
 /**
  * Move a candidate to a pattern as a schedule.
  * Uses `serverData` (from API response) for sortOrder/updatedAt if provided,
- * otherwise falls back to the cached candidate data.
+ * otherwise falls back to the cached candidate data, numbered after the
+ * pattern's last schedule as the server does. Keeping the candidate's own
+ * sortOrder would make it jump when a concurrent assign re-sorts the pattern.
  */
 export function moveCandidateToSchedule(
   trip: TripResponse,
@@ -342,11 +348,13 @@ export function moveCandidateToSchedule(
   const candidate = trip.candidates.find((c) => c.id === candidateId);
   if (!candidate) return trip;
 
+  const target = trip.days.find((d) => d.id === dayId)?.patterns.find((p) => p.id === patternId);
   const schedule: ScheduleResponse =
     serverData ??
     (() => {
       const { likeCount: _, hmmCount: __, myReaction: ___, ...rest } = candidate;
-      return rest;
+      const lastOrder = Math.max(-1, ...(target?.schedules ?? []).map((s) => s.sortOrder));
+      return { ...rest, sortOrder: lastOrder + 1 };
     })();
 
   return {
@@ -366,10 +374,38 @@ export function moveCandidateToSchedule(
 }
 
 /**
+ * Undo a failed optimistic assign: put `candidate` (the row as it was before
+ * the move) back into candidates and leave the rest of the trip as is. The
+ * optimistic row keeps the candidate's updatedAt, so a row that differs was
+ * delivered by a refetch and already reflects the server.
+ */
+export function revertCandidateAssign(
+  trip: TripResponse,
+  candidate: CandidateResponse,
+): TripResponse {
+  if (trip.candidates.some((c) => c.id === candidate.id)) return trip;
+  if (findCachedRow(trip, candidate.id)?.updatedAt !== candidate.updatedAt) return trip;
+
+  return {
+    ...trip,
+    candidates: [...trip.candidates, candidate].sort((a, b) => a.sortOrder - b.sortOrder),
+    days: trip.days.map((d) => ({
+      ...d,
+      patterns: d.patterns.map((p) => ({
+        ...p,
+        schedules: p.schedules.filter((s) => s.id !== candidate.id),
+      })),
+    })),
+  };
+}
+
+/**
  * Write the server-confirmed row of a candidate assign (POST .../assign) into
  * the cached trip, ordered by sortOrder like the trip GET. The row may already
  * sit in the pattern (optimistic move) or be back in candidates (a refetch
- * landed during the round-trip); both converge on the same result.
+ * landed during the round-trip); both converge on the same result. A cached
+ * row at least as new as the response already reflects the assign and possibly
+ * later changes, so it is left alone.
  *
  * Returns null when the cache no longer holds the row or the target pattern:
  * the trip changed underneath us, so the caller must refetch.
@@ -381,8 +417,9 @@ export function confirmCandidateAssigned(
 ): TripResponse | null {
   const patterns = trip.days.flatMap((d) => d.patterns);
   const isTarget = (s: { id: string }) => s.id === schedule.id;
-  const hasRow = trip.candidates.some(isTarget) || patterns.some((p) => p.schedules.some(isTarget));
-  if (!hasRow || !patterns.some((p) => p.id === patternId)) return null;
+  const cached = findCachedRow(trip, schedule.id);
+  if (!cached || !patterns.some((p) => p.id === patternId)) return null;
+  if (cached.updatedAt >= schedule.updatedAt) return trip;
 
   return {
     ...trip,

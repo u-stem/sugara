@@ -28,6 +28,7 @@ import { validateTimeRange } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
 import { buildSchedulePayload } from "@/lib/schedule-form-utils";
 import { addCandidate, toCandidateResponse } from "@/lib/trip-cache";
+import { interruptTripFetch, resumeTripFetch } from "@/lib/trip-fetch";
 
 type AddCandidateDialogProps = {
   tripId: string;
@@ -113,16 +114,18 @@ export function AddCandidateDialog({
       });
       // Stop any in-flight trip GET: it could resolve after setQueryData with
       // a stale snapshot and overwrite the just-added candidate (#155).
-      await queryClient.cancelQueries({ queryKey: cacheKey });
+      const interrupted = await interruptTripFetch(queryClient, tripId);
+      const applyAdded = (trip: TripResponse) => addCandidate(trip, toCandidateResponse(result));
       const prev = queryClient.getQueryData<TripResponse>(cacheKey);
       if (prev) {
-        queryClient.setQueryData(cacheKey, addCandidate(prev, toCandidateResponse(result)));
+        queryClient.setQueryData(cacheKey, applyAdded(prev));
       }
       resetForm();
       onOpenChange(false);
       toast.success(tm("candidateAdded"));
       if (prev) {
         onAdd();
+        if (interrupted) void resumeTripFetch(queryClient, tripId, applyAdded);
       } else {
         onCacheMiss();
       }
