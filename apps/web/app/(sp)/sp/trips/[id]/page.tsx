@@ -162,7 +162,7 @@ export default function SpTripDetailPage() {
   const { reactions, sendReaction, removeReaction, cooldown } = useReaction(channel, reactionUser);
 
   // Mutation callbacks: refetch + broadcast to other clients (see hook for
-  // why schedule adds and reorders skip the refetch, #123 / #166)
+  // why mutations that write the cache skip the refetch, #123 / #155 / #166)
   const {
     onMutate,
     onCacheWritten,
