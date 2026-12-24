@@ -2,6 +2,7 @@
   "buildCommand": "sh -c 'cd ../.. && bun run db:migrate && bun run db:seed-weather-areas' && bun run copy-scalar && next build --webpack",
   "framework": "nextjs",
   "fluid": true,
+  "regions": ["hnd1"],
   "crons": [
     { "path": "/api/cron/cleanup-guests", "schedule": "0 3 * * *" },
     { "path": "/api/cron/refresh-weather", "schedule": "0 21 * * *" }
