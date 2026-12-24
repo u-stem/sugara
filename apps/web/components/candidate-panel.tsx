@@ -38,13 +38,13 @@ import { useMobile } from "@/lib/hooks/use-is-mobile";
 import { queryKeys } from "@/lib/query-keys";
 import {
   confirmCandidateAssigned,
+  interruptTripFetch,
   moveCandidateToSchedule,
   removeCandidate,
   revertCandidateAssign,
   setCandidateReaction,
   toScheduleResponse,
 } from "@/lib/trip-cache";
-import { interruptTripFetch, resumeTripFetch } from "@/lib/trip-fetch";
 import { CandidateList } from "./candidate-list";
 
 const AddCandidateDialog = dynamic(() =>
@@ -65,8 +65,9 @@ type CandidatePanelProps = {
   currentDayId?: string;
   currentPatternId?: string;
   // Refetches the trip. Only for when the cache can't take the confirmed
-  // result: the entry is missing or no longer matches (add, assign, edit), or
-  // an edit hit an optimistic-lock conflict.
+  // result (the entry is missing or no longer matches: add, assign, edit), a
+  // trip GET was stopped on the way (add, assign), or an edit hit an
+  // optimistic-lock conflict.
   onRefresh: () => void;
   // For mutations that write the server-confirmed result into the cache
   // themselves (add, assign, edit, delete, react): skips the refetch so a
@@ -167,16 +168,12 @@ export function CandidatePanel({
       // updatedAt) and skip the refetch (#155). A trip GET started during the
       // round-trip may hold a pre-assign snapshot, so stop it first.
       if (await interruptTripFetch(queryClient, tripId)) interrupted = true;
-      const applyAssigned = (trip: TripResponse) =>
-        confirmCandidateAssigned(trip, targetPatternId, toScheduleResponse(assigned));
       const fresh = queryClient.getQueryData<TripResponse>(cacheKey);
-      const confirmed = fresh && applyAssigned(fresh);
-      if (confirmed) {
-        queryClient.setQueryData(cacheKey, confirmed);
+      const confirmed =
+        fresh && confirmCandidateAssigned(fresh, targetPatternId, toScheduleResponse(assigned));
+      if (confirmed) queryClient.setQueryData(cacheKey, confirmed);
+      if (confirmed && !interrupted) {
         onCacheWritten();
-        if (interrupted) {
-          void resumeTripFetch(queryClient, tripId, { id: spotId, apply: applyAssigned });
-        }
       } else {
         onRefresh();
       }
@@ -189,7 +186,7 @@ export function CandidatePanel({
           current ? revertCandidateAssign(current, candidate) : prev,
         );
       }
-      if (interrupted) void resumeTripFetch(queryClient, tripId);
+      if (interrupted) onRefresh();
       toast.error(tm("candidateAssignFailed"));
     }
   }

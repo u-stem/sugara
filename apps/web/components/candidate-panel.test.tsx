@@ -19,7 +19,6 @@ import { SelectionProvider } from "@/lib/hooks/selection-context";
 import { MobileContext } from "@/lib/hooks/use-is-mobile";
 import { useTripMutationCallbacks } from "@/lib/hooks/use-trip-mutation-callbacks";
 import { queryKeys } from "@/lib/query-keys";
-import { SETTLE_DELAY_MS } from "@/lib/trip-fetch";
 import messages from "@/messages/ja.json";
 
 const mockApi = vi.fn();
@@ -149,13 +148,10 @@ function Harness({ queryClient, addOpen }: { queryClient: QueryClient; addOpen: 
   );
 }
 
-let activeClient: QueryClient | undefined;
-
 function renderPanel({ isMobile = false, addOpen = false } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  activeClient = queryClient;
   queryClient.setQueryData(DETAIL_KEY, makeTrip());
   queryClient.setQueryData(queryKeys.trips.activityLogs(TRIP_ID), []);
   render(
@@ -180,15 +176,11 @@ function readTrip(queryClient: QueryClient): TripResponse {
 
 const other = makeCandidate({ id: "c9", name: "Other", sortOrder: 9 });
 
-// A refetch carrying another member's change is in flight; it never settles on
-// its own. Later GETs carry that change but still lag behind our mutation.
-function startRefetchForOtherChange(queryClient: QueryClient) {
+// A refetch is in flight and never settles on its own; `next` answers the
+// GETs after it.
+function startRefetch(queryClient: QueryClient, next: TripResponse) {
   fetchTrip.mockReturnValueOnce(new Promise<TripResponse>(() => {}));
-  fetchTrip.mockImplementation(async () => ({
-    ...makeTrip(),
-    scheduleCount: 3,
-    candidates: [...makeTrip().candidates, other],
-  }));
+  fetchTrip.mockResolvedValue(next);
   void queryClient.invalidateQueries({ queryKey: DETAIL_KEY, exact: true });
 }
 
@@ -219,11 +211,7 @@ beforeEach(() => {
   fetchTrip.mockImplementation(async () => makeTrip());
   fetchLogs.mockResolvedValue([]);
 });
-afterEach(() => {
-  cleanup();
-  // Ends a pending follow-up GET so it can't hit the next test's mocks.
-  activeClient?.clear();
-});
+afterEach(cleanup);
 
 describe.each([
   { view: "desktop", isMobile: false },
@@ -274,6 +262,7 @@ describe.each([
         expect(toast.error).toHaveBeenCalledWith(messages.messages.candidateAssignFailed),
       );
       expect(readTrip(queryClient)).toEqual(makeTrip());
+      expect(fetchTrip).not.toHaveBeenCalled();
       expect(broadcastChange).not.toHaveBeenCalled();
     });
 
@@ -294,27 +283,6 @@ describe.each([
         expect(screen.queryByRole("button", { name: "Candidateのメニュー" })).toBeNull(),
       );
     });
-
-    it("discards a trip GET still in flight when the response arrives", async () => {
-      const queryClient = renderPanel({ isMobile });
-      let resolveStale = (_: TripResponse) => {};
-      mockApi.mockImplementation(async () => {
-        fetchTrip.mockReturnValue(
-          new Promise<TripResponse>((resolve) => {
-            resolveStale = resolve;
-          }),
-        );
-        void queryClient.invalidateQueries({ queryKey: DETAIL_KEY, exact: true });
-        return row;
-      });
-
-      await assign(isMobile);
-      await waitFor(() => expect(broadcastChange).toHaveBeenCalledTimes(1));
-      resolveStale(makeTrip());
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      expect(readTrip(queryClient).candidates).toEqual([]);
-    });
   });
 
   describe("assign alongside other changes", () => {
@@ -324,34 +292,32 @@ describe.each([
       updatedAt: "2026-06-13T01:00:00.000Z",
     });
 
-    it.each(["before the click", "during the round-trip"])(
-      "still picks up a refetch that started %s",
-      async (timing) => {
+    it.each([
+      { outcome: "succeeds", respond: async () => row, candidates: [other] },
+      {
+        outcome: "fails",
+        respond: async () => {
+          throw new Error("boom");
+        },
+        candidates: [...makeTrip().candidates, other],
+      },
+    ])(
+      "refetches after an assign that $outcome when it stopped a running refetch",
+      async ({ respond, candidates }) => {
         const queryClient = renderPanel({ isMobile });
-        if (timing === "before the click") startRefetchForOtherChange(queryClient);
+        startRefetch(queryClient, { ...makeTrip(), candidates });
         mockApi.mockImplementation(async () => {
-          if (timing === "during the round-trip") startRefetchForOtherChange(queryClient);
-          return row;
+          // Refetching before the request settles would read the old state.
+          expect(fetchTrip).toHaveBeenCalledTimes(1);
+          return respond();
         });
 
         await assign(isMobile);
 
-        await waitFor(() => expect(readTrip(queryClient).candidates).toEqual([other]));
-        expect(readTrip(queryClient).days[0].patterns[0].schedules).toContainEqual(row);
+        await waitFor(() => expect(readTrip(queryClient).candidates).toEqual(candidates));
+        expect(fetchTrip).toHaveBeenCalledTimes(2);
       },
     );
-
-    it("still picks up an interrupted refetch when the request fails", async () => {
-      const queryClient = renderPanel({ isMobile });
-      startRefetchForOtherChange(queryClient);
-      mockApi.mockRejectedValue(new Error("boom"));
-
-      await assign(isMobile);
-
-      await waitFor(() =>
-        expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c9"]),
-      );
-    });
 
     it("leaves other trip queries running", async () => {
       const queryClient = renderPanel({ isMobile });
@@ -437,31 +403,14 @@ describe.each([
       expect(await screen.findByText("Server name")).toBeDefined();
     });
 
-    it("discards a trip GET still in flight when the response arrives", async () => {
+    it("refetches after the add when it stopped a running refetch", async () => {
       const queryClient = renderPanel({ isMobile, addOpen: true });
-      let resolveStale = (_: TripResponse) => {};
+      const added = makeCandidate({ id: "c2", name: "Server name", sortOrder: 7 });
       mockApi.mockImplementation(async () => {
-        fetchTrip.mockReturnValue(
-          new Promise<TripResponse>((resolve) => {
-            resolveStale = resolve;
-          }),
-        );
-        void queryClient.invalidateQueries({ queryKey: DETAIL_KEY, exact: true });
-        return row;
-      });
-
-      await add();
-      await waitFor(() => expect(broadcastChange).toHaveBeenCalledTimes(1));
-      resolveStale(makeTrip());
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c2"]);
-    });
-
-    it("still picks up a refetch that started during the round-trip", async () => {
-      const queryClient = renderPanel({ isMobile, addOpen: true });
-      mockApi.mockImplementation(async () => {
-        startRefetchForOtherChange(queryClient);
+        startRefetch(queryClient, {
+          ...makeTrip(),
+          candidates: [...makeTrip().candidates, added, other],
+        });
         return row;
       });
 
@@ -470,26 +419,8 @@ describe.each([
       await waitFor(() =>
         expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c2", "c9"]),
       );
-    });
-
-    it("drops the candidate when another member deleted it during the resumed refetch", async () => {
-      const queryClient = renderPanel({ isMobile, addOpen: true });
-      mockApi.mockImplementation(async () => {
-        startRefetchForOtherChange(queryClient);
-        return row;
-      });
-
-      await add();
-
-      await waitFor(() => expect(fetchTrip).toHaveBeenCalledTimes(2));
-      await waitFor(
-        () => {
-          expect(fetchTrip).toHaveBeenCalledTimes(3);
-          expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c9"]);
-        },
-        { timeout: SETTLE_DELAY_MS + 1000 },
-      );
-      expect(readTrip(queryClient).scheduleCount).toBe(3);
+      expect(fetchTrip).toHaveBeenCalledTimes(2);
+      expect(broadcastChange).toHaveBeenCalledTimes(1);
     });
   });
 });

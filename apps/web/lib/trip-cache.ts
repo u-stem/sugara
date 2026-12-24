@@ -1,4 +1,6 @@
 import type { CandidateResponse, ScheduleResponse, TripResponse } from "@sugara/shared";
+import type { QueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
 
 // Compile-time check: ensures SCHEDULE_FIELDS covers all keys of ScheduleResponse.
 // Adding a field to ScheduleResponse without updating this record causes a type error.
@@ -213,8 +215,27 @@ export function reorderCandidates(trip: TripResponse, scheduleIds: string[]): Tr
   return { ...trip, candidates: reordered };
 }
 
+/**
+ * Stop an in-flight trip GET so a pre-mutation snapshot can't overwrite a
+ * cache write. `exact` keeps the members / activity-log queries, whose keys
+ * share the prefix, running.
+ *
+ * Returns whether a GET was stopped. It may have been carrying an unrelated
+ * change (another member's edit, a batch operation), so the caller must
+ * refetch once its mutation has settled.
+ */
+export async function interruptTripFetch(
+  queryClient: QueryClient,
+  tripId: string,
+): Promise<boolean> {
+  const queryKey = queryKeys.trips.detail(tripId);
+  const status = queryClient.getQueryState(queryKey)?.fetchStatus;
+  await queryClient.cancelQueries({ queryKey, exact: true });
+  return status !== undefined && status !== "idle";
+}
+
 /** Find a row wherever it currently sits: the candidates or any pattern. */
-export function findCachedRow(trip: TripResponse, id: string): ScheduleResponse | undefined {
+function findCachedRow(trip: TripResponse, id: string): ScheduleResponse | undefined {
   const scheduled = trip.days.flatMap((d) => d.patterns).flatMap((p) => p.schedules);
   return [...trip.candidates, ...scheduled].find((s) => s.id === id);
 }
