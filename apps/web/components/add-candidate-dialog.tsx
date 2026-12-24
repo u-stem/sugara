@@ -115,7 +115,8 @@ export function AddCandidateDialog({
       // Stop any in-flight trip GET: it could resolve after setQueryData with
       // a stale snapshot and overwrite the just-added candidate (#155).
       const interrupted = await interruptTripFetch(queryClient, tripId);
-      const applyAdded = (trip: TripResponse) => addCandidate(trip, toCandidateResponse(result));
+      const added = toCandidateResponse(result);
+      const applyAdded = (trip: TripResponse) => addCandidate(trip, added);
       const prev = queryClient.getQueryData<TripResponse>(cacheKey);
       if (prev) {
         queryClient.setQueryData(cacheKey, applyAdded(prev));
@@ -125,7 +126,9 @@ export function AddCandidateDialog({
       toast.success(tm("candidateAdded"));
       if (prev) {
         onAdd();
-        if (interrupted) void resumeTripFetch(queryClient, tripId, applyAdded);
+        if (interrupted) {
+          void resumeTripFetch(queryClient, tripId, { id: added.id, apply: applyAdded });
+        }
       } else {
         onCacheMiss();
       }

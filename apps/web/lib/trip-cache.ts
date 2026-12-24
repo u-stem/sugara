@@ -214,7 +214,7 @@ export function reorderCandidates(trip: TripResponse, scheduleIds: string[]): Tr
 }
 
 /** Find a row wherever it currently sits: the candidates or any pattern. */
-function findCachedRow(trip: TripResponse, id: string): ScheduleResponse | undefined {
+export function findCachedRow(trip: TripResponse, id: string): ScheduleResponse | undefined {
   const scheduled = trip.days.flatMap((d) => d.patterns).flatMap((p) => p.schedules);
   return [...trip.candidates, ...scheduled].find((s) => s.id === id);
 }

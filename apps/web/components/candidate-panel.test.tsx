@@ -19,6 +19,7 @@ import { SelectionProvider } from "@/lib/hooks/selection-context";
 import { MobileContext } from "@/lib/hooks/use-is-mobile";
 import { useTripMutationCallbacks } from "@/lib/hooks/use-trip-mutation-callbacks";
 import { queryKeys } from "@/lib/query-keys";
+import { SETTLE_DELAY_MS } from "@/lib/trip-fetch";
 import messages from "@/messages/ja.json";
 
 const mockApi = vi.fn();
@@ -148,10 +149,13 @@ function Harness({ queryClient, addOpen }: { queryClient: QueryClient; addOpen: 
   );
 }
 
+let activeClient: QueryClient | undefined;
+
 function renderPanel({ isMobile = false, addOpen = false } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
+  activeClient = queryClient;
   queryClient.setQueryData(DETAIL_KEY, makeTrip());
   queryClient.setQueryData(queryKeys.trips.activityLogs(TRIP_ID), []);
   render(
@@ -215,7 +219,11 @@ beforeEach(() => {
   fetchTrip.mockImplementation(async () => makeTrip());
   fetchLogs.mockResolvedValue([]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  // Ends a pending follow-up GET so it can't hit the next test's mocks.
+  activeClient?.clear();
+});
 
 describe.each([
   { view: "desktop", isMobile: false },
@@ -462,6 +470,26 @@ describe.each([
       await waitFor(() =>
         expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c2", "c9"]),
       );
+    });
+
+    it("drops the candidate when another member deleted it during the resumed refetch", async () => {
+      const queryClient = renderPanel({ isMobile, addOpen: true });
+      mockApi.mockImplementation(async () => {
+        startRefetchForOtherChange(queryClient);
+        return row;
+      });
+
+      await add();
+
+      await waitFor(() => expect(fetchTrip).toHaveBeenCalledTimes(2));
+      await waitFor(
+        () => {
+          expect(fetchTrip).toHaveBeenCalledTimes(3);
+          expect(readTrip(queryClient).candidates.map((c) => c.id)).toEqual(["c1", "c9"]);
+        },
+        { timeout: SETTLE_DELAY_MS + 1000 },
+      );
+      expect(readTrip(queryClient).scheduleCount).toBe(3);
     });
   });
 });

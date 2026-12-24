@@ -174,7 +174,9 @@ export function CandidatePanel({
       if (confirmed) {
         queryClient.setQueryData(cacheKey, confirmed);
         onCacheWritten();
-        if (interrupted) void resumeTripFetch(queryClient, tripId, applyAssigned);
+        if (interrupted) {
+          void resumeTripFetch(queryClient, tripId, { id: spotId, apply: applyAssigned });
+        }
       } else {
         onRefresh();
       }
