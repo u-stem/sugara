@@ -215,11 +215,20 @@ export function reorderCandidates(trip: TripResponse, scheduleIds: string[]): Tr
 
 // --- Candidate operations (trip.candidates) ---
 
+/**
+ * Apply a confirmed candidate create to the cached trip, ordered by sortOrder
+ * like the trip GET. A refetch triggered by another member can deliver the row
+ * before the create response is handled, so an already-cached row is replaced
+ * rather than duplicated.
+ */
 export function addCandidate(trip: TripResponse, candidate: CandidateResponse): TripResponse {
+  if (trip.candidates.some((c) => c.id === candidate.id)) {
+    return updateCandidate(trip, candidate.id, candidate);
+  }
   return {
     ...trip,
     scheduleCount: trip.scheduleCount + 1,
-    candidates: [...trip.candidates, candidate],
+    candidates: [...trip.candidates, candidate].sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
 
@@ -353,6 +362,42 @@ export function moveCandidateToSchedule(
             ),
           },
     ),
+  };
+}
+
+/**
+ * Write the server-confirmed row of a candidate assign (POST .../assign) into
+ * the cached trip, ordered by sortOrder like the trip GET. The row may already
+ * sit in the pattern (optimistic move) or be back in candidates (a refetch
+ * landed during the round-trip); both converge on the same result.
+ *
+ * Returns null when the cache no longer holds the row or the target pattern:
+ * the trip changed underneath us, so the caller must refetch.
+ */
+export function confirmCandidateAssigned(
+  trip: TripResponse,
+  patternId: string,
+  schedule: ScheduleResponse,
+): TripResponse | null {
+  const patterns = trip.days.flatMap((d) => d.patterns);
+  const isTarget = (s: { id: string }) => s.id === schedule.id;
+  const hasRow = trip.candidates.some(isTarget) || patterns.some((p) => p.schedules.some(isTarget));
+  if (!hasRow || !patterns.some((p) => p.id === patternId)) return null;
+
+  return {
+    ...trip,
+    candidates: trip.candidates.filter((c) => !isTarget(c)),
+    days: trip.days.map((d) => ({
+      ...d,
+      patterns: d.patterns.map((p) => {
+        const rest = p.schedules.filter((s) => !isTarget(s));
+        if (p.id === patternId) {
+          const schedules = [...rest, schedule].sort((a, b) => a.sortOrder - b.sortOrder);
+          return { ...p, schedules };
+        }
+        return rest.length === p.schedules.length ? p : { ...p, schedules: rest };
+      }),
+    })),
   };
 }
 

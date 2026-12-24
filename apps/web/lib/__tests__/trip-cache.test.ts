@@ -10,6 +10,7 @@ import {
   addCandidate,
   addScheduleToPattern,
   assignCandidateToPattern,
+  confirmCandidateAssigned,
   moveCandidateToSchedule,
   moveScheduleToCandidate,
   removeCandidate,
@@ -260,6 +261,28 @@ describe("addCandidate", () => {
     expect(result.candidates).toEqual([candidate]);
     expect(result.scheduleCount).toBe(2);
   });
+
+  it("places the candidate by its sortOrder", () => {
+    const trip = makeTrip({ candidates: [makeCandidate({ id: "c1", sortOrder: 5 })] });
+
+    const result = addCandidate(trip, makeCandidate({ id: "c2", sortOrder: 4 }));
+
+    expect(result.candidates.map((c) => c.id)).toEqual(["c2", "c1"]);
+  });
+
+  // A refetch triggered by another member can deliver the new row before the
+  // POST response is handled.
+  it("replaces an already-cached candidate, keeping its reactions and the count", () => {
+    const trip = makeTrip({
+      scheduleCount: 1,
+      candidates: [makeCandidate({ id: "c1", name: "Old", likeCount: 2 })],
+    });
+
+    const result = addCandidate(trip, makeCandidate({ id: "c1", name: "New" }));
+
+    expect(result.candidates).toEqual([makeCandidate({ id: "c1", name: "New", likeCount: 2 })]);
+    expect(result.scheduleCount).toBe(1);
+  });
 });
 
 // --- updateCandidate ---
@@ -412,6 +435,43 @@ describe("moveCandidateToSchedule", () => {
 
     expect(result.days[0].patterns[0].schedules[0].sortOrder).toBe(42);
     expect(result.days[0].patterns[0].schedules[0].updatedAt).toBe("new");
+  });
+});
+
+describe("confirmCandidateAssigned", () => {
+  const row = makeSchedule({ id: "c1", name: "Server", sortOrder: 1, updatedAt: "new" });
+  const others = [
+    makeSchedule({ id: "s1", sortOrder: 0 }),
+    makeSchedule({ id: "s2", sortOrder: 2 }),
+  ];
+
+  function tripWith(candidates: CandidateResponse[], schedules: ScheduleResponse[]) {
+    return makeTrip({
+      scheduleCount: 3,
+      candidates,
+      days: [makeDay({ patterns: [makePattern({ schedules })] })],
+    });
+  }
+
+  it.each([
+    { state: "optimistically moved", trip: tripWith([], [...others, makeSchedule({ id: "c1" })]) },
+    { state: "still a candidate", trip: tripWith([makeCandidate({ id: "c1" })], others) },
+  ])("writes the server row in sortOrder position when $state", ({ trip }) => {
+    const result = confirmCandidateAssigned(trip, "p1", row);
+
+    expect(result?.candidates).toEqual([]);
+    expect(result?.days[0].patterns[0].schedules).toEqual([others[0], row, others[1]]);
+    expect(result?.scheduleCount).toBe(3);
+  });
+
+  it("returns null when the target pattern is not cached", () => {
+    expect(
+      confirmCandidateAssigned(tripWith([makeCandidate({ id: "c1" })], others), "gone", row),
+    ).toBeNull();
+  });
+
+  it("returns null when the row is no longer cached", () => {
+    expect(confirmCandidateAssigned(tripWith([], others), "p1", row)).toBeNull();
   });
 });
 

@@ -33,7 +33,12 @@ type AddCandidateDialogProps = {
   tripId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Called after the server-confirmed row is written into the cache; skips
+  // the refetch (#155).
   onAdd: () => void;
+  // Called when the candidate was created but there is no cached trip to write
+  // it into, so a refetch is required to show it.
+  onCacheMiss: () => void;
   maxEndDayOffset?: number;
 };
 
@@ -42,6 +47,7 @@ export function AddCandidateDialog({
   open,
   onOpenChange,
   onAdd,
+  onCacheMiss,
   maxEndDayOffset = 0,
 }: AddCandidateDialogProps) {
   const tm = useTranslations("messages");
@@ -105,6 +111,9 @@ export function AddCandidateDialog({
         method: "POST",
         body: JSON.stringify(data),
       });
+      // Stop any in-flight trip GET: it could resolve after setQueryData with
+      // a stale snapshot and overwrite the just-added candidate (#155).
+      await queryClient.cancelQueries({ queryKey: cacheKey });
       const prev = queryClient.getQueryData<TripResponse>(cacheKey);
       if (prev) {
         queryClient.setQueryData(cacheKey, addCandidate(prev, toCandidateResponse(result)));
@@ -112,7 +121,11 @@ export function AddCandidateDialog({
       resetForm();
       onOpenChange(false);
       toast.success(tm("candidateAdded"));
-      onAdd();
+      if (prev) {
+        onAdd();
+      } else {
+        onCacheMiss();
+      }
     } catch {
       setError(tm("candidateAddFailed"));
     } finally {
