@@ -1,5 +1,4 @@
 import { app } from "@sugara/api";
-import { handle } from "hono/vercel";
 
 export const preferredRegion = "hnd1";
 
@@ -8,7 +7,9 @@ export const preferredRegion = "hnd1";
 // their per-request timeout. Normal requests finish in well under a second.
 export const maxDuration = 60;
 
-const handler = handle(app);
+// Wrapped instead of exporting app.fetch directly: Next.js passes its route
+// context as the second argument, which Hono would take as c.env.
+const handler = (request: Request) => app.fetch(request);
 
 export const GET = handler;
 export const POST = handler;

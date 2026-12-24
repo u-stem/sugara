@@ -102,6 +102,11 @@ souvenirRoutes.post("/:tripId/souvenirs", requireTripAccess(), async (c) => {
     .returning({ id: souvenirItems.id });
 
   const item = await findSouvenirWithUser(inserted.id);
+  // The row can be deleted (e.g. with its trip) before it is read back.
+  if (!item) {
+    return c.json({ error: ERROR_MSG.SOUVENIR_NOT_FOUND }, 404);
+  }
+
   return c.json(item, 201);
 });
 
@@ -137,6 +142,11 @@ souvenirRoutes.patch("/:tripId/souvenirs/:itemId", requireTripAccess(), async (c
   await db.update(souvenirItems).set(updateData).where(eq(souvenirItems.id, itemId));
 
   const updated = await findSouvenirWithUser(itemId);
+  // The row can be deleted between the lookup above and this point.
+  if (!updated) {
+    return c.json({ error: ERROR_MSG.SOUVENIR_NOT_FOUND }, 404);
+  }
+
   return c.json(updated);
 });
 

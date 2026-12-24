@@ -50,6 +50,10 @@ tripDayRoutes.patch("/:tripId/days/:dayId", requireTripAccess("editor"), async (
     })
     .where(eq(tripDays.id, dayId))
     .returning();
+  // The row can be deleted between the lookup above and this point.
+  if (!updated) {
+    return c.json({ error: ERROR_MSG.DAY_NOT_FOUND }, 404);
+  }
 
   const hasWeatherUpdate =
     parsed.data.weatherType !== undefined ||

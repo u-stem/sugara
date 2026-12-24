@@ -230,6 +230,10 @@ bookmarkRoutes.patch("/:listId/bookmarks/:bookmarkId", async (c) => {
     .set({ ...parsed.data, updatedAt: new Date() })
     .where(eq(bookmarks.id, bookmarkId))
     .returning();
+  // The row can be deleted between the lookup above and this point.
+  if (!updated) {
+    return c.json({ error: ERROR_MSG.BOOKMARK_NOT_FOUND }, 404);
+  }
 
   return c.json(updated);
 });

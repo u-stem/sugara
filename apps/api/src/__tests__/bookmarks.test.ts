@@ -203,6 +203,27 @@ describe("Bookmark routes", () => {
       expect(res.status).toBe(200);
     });
 
+    it("returns 404 when bookmark is deleted during the update", async () => {
+      const existing = { id: bookmarkId, listId, name: "Old" };
+      mockDbQuery.bookmarks.findFirst.mockResolvedValue(existing);
+      mockDbUpdate.mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+
+      const app = createTestApp(bookmarkRoutes, "/api/bookmark-lists");
+      const res = await app.request(`/api/bookmark-lists/${listId}/bookmarks/${bookmarkId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "New" }),
+      });
+
+      expect(res.status).toBe(404);
+    });
+
     it("returns 404 when bookmark not found", async () => {
       mockDbQuery.bookmarks.findFirst.mockResolvedValue(undefined);
 
