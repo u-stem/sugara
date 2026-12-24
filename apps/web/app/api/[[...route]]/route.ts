@@ -1,7 +1,5 @@
 import { app } from "@sugara/api";
 
-export const preferredRegion = "hnd1";
-
 // Ceiling (not a fixed runtime) so the daily weather cron, which fetches ~58 JMA
 // offices in small concurrent batches, has headroom even if several offices hit
 // their per-request timeout. Normal requests finish in well under a second.
