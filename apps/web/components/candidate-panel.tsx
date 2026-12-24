@@ -36,7 +36,15 @@ import { api } from "@/lib/api";
 import { useSelection } from "@/lib/hooks/selection-context";
 import { useMobile } from "@/lib/hooks/use-is-mobile";
 import { queryKeys } from "@/lib/query-keys";
-import { moveCandidateToSchedule, removeCandidate, setCandidateReaction } from "@/lib/trip-cache";
+import {
+  confirmCandidateAssigned,
+  interruptTripFetch,
+  moveCandidateToSchedule,
+  removeCandidate,
+  revertCandidateAssign,
+  setCandidateReaction,
+  toScheduleResponse,
+} from "@/lib/trip-cache";
 import { CandidateList } from "./candidate-list";
 
 const AddCandidateDialog = dynamic(() =>
@@ -56,14 +64,15 @@ type CandidatePanelProps = {
   candidates: CandidateResponse[];
   currentDayId?: string;
   currentPatternId?: string;
-  // Refetches the trip. Used where the optimistic write can't know the final
-  // server state: assign (server-assigned sortOrder), add-candidate, and
-  // edit-candidate conflict recovery. delete / react write complete state
-  // and use onCacheWritten instead.
+  // Refetches the trip. Only for when the cache can't take the confirmed
+  // result (the entry is missing or no longer matches: add, assign, edit), a
+  // trip GET was stopped on the way (add, assign), or an edit hit an
+  // optimistic-lock conflict.
   onRefresh: () => void;
   // For mutations that write the server-confirmed result into the cache
-  // themselves (delete, react): skips the refetch so a stale read can't
-  // clobber the just-written entry (#155). Broadcasts + refreshes logs only.
+  // themselves (add, assign, edit, delete, react): skips the refetch so a
+  // stale read can't clobber the just-written entry (#155). Broadcasts +
+  // refreshes logs only.
   onCacheWritten: () => void;
   disabled?: boolean;
   draggable?: boolean;
@@ -140,7 +149,7 @@ export function CandidatePanel({
     const targetDayId = dayId ?? currentDayId;
     const targetPatternId = patternId ?? currentPatternId;
     if (!targetDayId || !targetPatternId) return;
-    await queryClient.cancelQueries({ queryKey: cacheKey });
+    let interrupted = await interruptTripFetch(queryClient, tripId);
     const prev = queryClient.getQueryData<TripResponse>(cacheKey);
     if (prev) {
       queryClient.setQueryData(
@@ -151,13 +160,33 @@ export function CandidatePanel({
     toast.success(tm("candidateAssigned"));
 
     try {
-      await api(`/api/trips/${tripId}/candidates/${spotId}/assign`, {
-        method: "POST",
-        body: JSON.stringify({ dayPatternId: targetPatternId }),
-      });
-      onRefresh();
+      const assigned = await api<Record<string, unknown>>(
+        `/api/trips/${tripId}/candidates/${spotId}/assign`,
+        { method: "POST", body: JSON.stringify({ dayPatternId: targetPatternId }) },
+      );
+      // Reconcile the optimistic move with the server row (sortOrder,
+      // updatedAt) and skip the refetch (#155). A trip GET started during the
+      // round-trip may hold a pre-assign snapshot, so stop it first.
+      if (await interruptTripFetch(queryClient, tripId)) interrupted = true;
+      const fresh = queryClient.getQueryData<TripResponse>(cacheKey);
+      const confirmed =
+        fresh && confirmCandidateAssigned(fresh, targetPatternId, toScheduleResponse(assigned));
+      if (confirmed) queryClient.setQueryData(cacheKey, confirmed);
+      if (confirmed && !interrupted) {
+        onCacheWritten();
+      } else {
+        onRefresh();
+      }
     } catch {
-      if (prev) queryClient.setQueryData(cacheKey, prev);
+      // Undo only this move: restoring `prev` wholesale would drop other
+      // mutations confirmed meanwhile, and nothing refetches them back.
+      const candidate = prev?.candidates.find((c) => c.id === spotId);
+      if (candidate) {
+        queryClient.setQueryData<TripResponse>(cacheKey, (current) =>
+          current ? revertCandidateAssign(current, candidate) : prev,
+        );
+      }
+      if (interrupted) onRefresh();
       toast.error(tm("candidateAssignFailed"));
     }
   }
@@ -438,7 +467,8 @@ export function CandidatePanel({
         tripId={tripId}
         open={addOpen}
         onOpenChange={setAddOpen}
-        onAdd={onRefresh}
+        onAdd={onCacheWritten}
+        onCacheMiss={onRefresh}
         maxEndDayOffset={maxEndDayOffset}
       />
 
