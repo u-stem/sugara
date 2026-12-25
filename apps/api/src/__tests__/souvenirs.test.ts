@@ -336,6 +336,29 @@ describe("POST /api/trips/:tripId/souvenirs", () => {
     expect(body.priority).toBe("high");
   });
 
+  it("returns 404 when the item is deleted before it is read back", async () => {
+    setupAuth();
+    mockDbSelect
+      .mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([{ itemCount: 0 }]),
+        }),
+      })
+      .mockReturnValueOnce(mockFindByIdSelectQuery([]));
+    mockDbInsert.mockReturnValue({
+      values: vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{ id: itemId }]),
+      }),
+    });
+
+    const res = await makeApp().request(`/api/trips/${tripId}/souvenirs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Tokyo banana" }),
+    });
+    expect(res.status).toBe(404);
+  });
+
   it("returns 409 when limit reached", async () => {
     setupAuth();
     mockDbSelect.mockReturnValueOnce({
@@ -419,6 +442,29 @@ describe("PATCH /api/trips/:tripId/souvenirs/:itemId", () => {
   it("returns 404 for non-existent or other user's item", async () => {
     setupAuth();
     mockDbQuery.souvenirItems.findFirst.mockResolvedValue(null);
+
+    const res = await makeApp().request(`/api/trips/${tripId}/souvenirs/${itemId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPurchased: true }),
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 404 when the item is deleted during the update", async () => {
+    setupAuth();
+    mockDbQuery.souvenirItems.findFirst.mockResolvedValue({
+      id: itemId,
+      name: "Tokyo banana",
+      isPurchased: false,
+      userId: fakeUser.id,
+    });
+    mockDbUpdate.mockReturnValue({
+      set: vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue(undefined),
+      }),
+    });
+    mockDbSelect.mockReturnValueOnce(mockFindByIdSelectQuery([]));
 
     const res = await makeApp().request(`/api/trips/${tripId}/souvenirs/${itemId}`, {
       method: "PATCH",

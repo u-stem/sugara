@@ -130,7 +130,7 @@ tripRoutes.post("/", async (c) => {
   }
 
   const body = await c.req.json();
-  const isPollMode = "pollOptions" in body;
+  const isPollMode = typeof body === "object" && body !== null && "pollOptions" in body;
 
   if (isPollMode) {
     const parsed = createTripWithPollSchema.safeParse(body);

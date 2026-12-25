@@ -204,6 +204,30 @@ describe("Group routes", () => {
       expect(body.name).toBe("New Name");
     });
 
+    it("returns 404 when group is deleted during the update", async () => {
+      mockDbQuery.groups.findFirst.mockResolvedValue({
+        id: groupId,
+        ownerId: userId,
+        name: "Family",
+      });
+      mockDbUpdate.mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+
+      const app = createTestApp(groupRoutes, "/api/groups");
+      const res = await app.request(`/api/groups/${groupId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "New Name" }),
+      });
+
+      expect(res.status).toBe(404);
+    });
+
     it("returns 404 when group not found", async () => {
       mockDbQuery.groups.findFirst.mockResolvedValue(undefined);
 

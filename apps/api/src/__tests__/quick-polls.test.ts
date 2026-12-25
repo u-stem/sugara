@@ -174,6 +174,29 @@ describe("Quick Poll routes", () => {
       expect(res.status).toBe(200);
     });
 
+    it("should return 404 when the poll is deleted during the update", async () => {
+      mockDbQuery.quickPolls.findFirst.mockResolvedValue({
+        id: "poll-1",
+        creatorId: fakeUser.id,
+        status: "open",
+      });
+      mockDbUpdate.mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+
+      const res = await app.request("/api/quick-polls/poll-1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "closed" }),
+      });
+
+      expect(res.status).toBe(404);
+    });
+
     it("should reject non-creator", async () => {
       mockDbQuery.quickPolls.findFirst.mockResolvedValue(null);
 

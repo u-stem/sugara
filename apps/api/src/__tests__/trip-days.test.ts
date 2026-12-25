@@ -139,6 +139,25 @@ describe("Trip day routes", () => {
       expect(res.status).toBe(404);
     });
 
+    it("returns 404 when the day is deleted during the update", async () => {
+      mockDbUpdate.mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
+          }),
+        }),
+      });
+
+      const app = createTestApp(tripDayRoutes, "/api/trips");
+      const res = await app.request(basePath, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memo: "Test memo" }),
+      });
+
+      expect(res.status).toBe(404);
+    });
+
     it("returns 404 for non-existent day", async () => {
       mockDbQuery.tripDays.findFirst.mockResolvedValue(undefined);
 
