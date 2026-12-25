@@ -53,7 +53,7 @@
     "clsx": "2.1.1",
     "date-fns": "4.4.0",
     "exceljs": "4.4.0",
-    "hono": "5.0.1",
+    "hono": "5.0.5",
     "html5-qrcode": "2.3.8",
     "idb-keyval": "6.3.0",
     "lucide-react": "1.87.0",
