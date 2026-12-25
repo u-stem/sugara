@@ -148,6 +148,10 @@ quickPollRoutes.patch("/:id", async (c) => {
     .set(updates)
     .where(eq(quickPolls.id, pollId))
     .returning({ id: quickPolls.id });
+  // The row can be deleted between the lookup above and this point.
+  if (!updated) {
+    return c.json({ error: ERROR_MSG.QUICK_POLL_NOT_FOUND }, 404);
+  }
 
   return c.json(updated);
 });

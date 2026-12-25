@@ -197,6 +197,17 @@ describe("Trip routes", () => {
       expect(res.status).toBe(400);
     });
 
+    it.each(["null", '"text"', "1"])("returns 400 when the JSON body is %s", async (body) => {
+      const app = createTestApp(tripRoutes, "/api/trips");
+      const res = await app.request("/api/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+
+      expect(res.status).toBe(400);
+    });
+
     it("returns 400 when endDate is before startDate", async () => {
       const app = createTestApp(tripRoutes, "/api/trips");
       const res = await app.request("/api/trips", {

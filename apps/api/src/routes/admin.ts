@@ -13,6 +13,7 @@ import {
   users,
 } from "../db/schema";
 import { getAppSettings, isValidMapsMode } from "../lib/app-settings";
+import { bodyFields } from "../lib/body-fields";
 import { revokeApiKeysByUserId } from "../lib/external-api/api-key";
 import { logger } from "../lib/logger";
 import { getParam } from "../lib/params";
@@ -108,7 +109,7 @@ adminRoutes.get("/api/admin/settings", requireAuth, requireAdmin, async (c) => {
 });
 
 adminRoutes.patch("/api/admin/settings", requireAuth, requireAdmin, async (c) => {
-  const body = await c.req.json<{ signupEnabled?: unknown; mapsMode?: unknown }>();
+  const body = bodyFields(await c.req.json());
 
   const updates: Record<string, unknown> = {};
 
@@ -266,7 +267,7 @@ adminRoutes.patch("/api/admin/users/:userId/trip-limit", requireAuth, requireAdm
   // Hand-rolled validation: apps/api validates request bodies without a direct
   // zod dependency (schemas live in @sugara/shared). A lone tripLimit field
   // doesn't justify adding zod to apps/api's package.json.
-  const body = await c.req.json<{ tripLimit?: unknown }>();
+  const body = bodyFields(await c.req.json());
 
   if (
     typeof body.tripLimit !== "number" ||
@@ -342,7 +343,7 @@ adminRoutes.post("/api/admin/users/:userId/temp-password", requireAuth, requireA
 // cron so it stays inside maxDuration; the response's `remaining` tells the
 // admin whether another run is needed.
 adminRoutes.post("/api/admin/weather/refresh", requireAuth, requireAdmin, async (c) => {
-  const body = await c.req.json<{ force?: unknown }>().catch(() => ({}) as { force?: unknown });
+  const body = bodyFields(await c.req.json().catch(() => null));
   const force = body.force === true;
 
   const result = await refreshAllWeather({
@@ -361,7 +362,7 @@ adminRoutes.post("/api/admin/announcement", requireAuth, requireAdmin, async (c)
     return c.json({ error: "Global Config not configured" }, 503);
   }
 
-  const body = await c.req.json<{ message: unknown }>();
+  const body = bodyFields(await c.req.json());
   if (typeof body.message !== "string") {
     return c.json({ error: "message must be a string" }, 400);
   }

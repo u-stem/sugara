@@ -142,6 +142,19 @@ describe("PATCH /api/admin/settings", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 400 when the JSON body is null", async () => {
+    mockGetSession.mockResolvedValue({
+      user: ADMIN_USER,
+      session: { id: "session-1" },
+    });
+    const res = await app.request("/api/admin/settings", {
+      method: "PATCH",
+      body: "null",
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(res.status).toBe(400);
+  });
+
   it("returns 400 for invalid mapsMode", async () => {
     mockGetSession.mockResolvedValue({
       user: ADMIN_USER,

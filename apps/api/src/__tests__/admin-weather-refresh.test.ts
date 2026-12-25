@@ -91,6 +91,14 @@ describe("POST /api/admin/weather/refresh", () => {
     );
   });
 
+  it("treats a null JSON body as a stale-only refresh", async () => {
+    mockGetSession.mockResolvedValue({ user: ADMIN_USER, session: { id: "session-1" } });
+    await post(null);
+    expect(mockRefreshAllWeather).toHaveBeenCalledWith(
+      expect.objectContaining({ onlyStale: true }),
+    );
+  });
+
   it("treats a missing body as a stale-only refresh", async () => {
     mockGetSession.mockResolvedValue({ user: ADMIN_USER, session: { id: "session-1" } });
     await post(); // no JSON body -> parse fallback to {}

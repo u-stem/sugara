@@ -124,6 +124,10 @@ groupRoutes.patch("/:groupId", async (c) => {
     .set({ name: parsed.data.name, updatedAt: new Date() })
     .where(eq(groups.id, groupId))
     .returning(groupReturning);
+  // The row can be deleted between the lookup above and this point.
+  if (!updated) {
+    return c.json({ error: ERROR_MSG.GROUP_NOT_FOUND }, 404);
+  }
 
   return c.json(updated);
 });
