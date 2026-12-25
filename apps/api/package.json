@@ -38,7 +38,7 @@
     "@vercel/global-config": "1.5.1",
     "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
-    "hono": "5.0.1",
+    "hono": "5.0.5",
     "hono-openapi": "1.7.0",
     "nodemailer": "10.6.3",
     "pino": "10.4.0",
