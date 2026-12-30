@@ -1,0 +1,35 @@
+# PostgreSQL for the integration tests (test:integration), started by afktory in its VM.
+# It mirrors the job `test-integration` in .github/workflows/ci.yml: keep the version, the
+# database and the role in step with it. The passwords are only for this throwaway database.
+name: sugara-integration
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      # The default port of `db:migrate` and `test:integration`.
+      - "127.0.0.1:55322:5432"
+    configs:
+      - source: init
+        target: /docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      # Over TCP, because the server that runs init.sql listens only on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "sugara_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+configs:
+  init:
+    content: |
+      CREATE ROLE sugara LOGIN PASSWORD 'sugara' BYPASSRLS;
+      CREATE DATABASE sugara_test;
+      GRANT ALL PRIVILEGES ON DATABASE sugara_test TO sugara;
+      \connect sugara_test
+      CREATE SCHEMA drizzle;
+      GRANT ALL ON SCHEMA public, drizzle TO sugara;
+      -- The migrations run later as postgres, so the grants have to cover the tables to come.
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public, drizzle GRANT ALL ON TABLES TO sugara;
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public, drizzle GRANT ALL ON SEQUENCES TO sugara;

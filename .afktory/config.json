@@ -1,10 +1,16 @@
 {
+  "requires": ["docker"],
+  "services": ["docker compose -f .afktory/compose.yaml up -d --wait"],
   "setup": ["bun install --frozen-lockfile --ignore-scripts"],
   "checks": [
     { "name": "lint", "run": "bun run lint" },
     { "name": "check-types", "run": "bun run check-types" },
     { "name": "test", "run": "bun run test" },
-    { "name": "check-i18n", "run": "bun run --filter @sugara/web check-i18n" }
+    { "name": "check-i18n", "run": "bun run --filter @sugara/web check-i18n" },
+    {
+      "name": "test-integration",
+      "run": "MIGRATION_URL=postgresql://postgres:postgres@127.0.0.1:55322/sugara_test bun run --filter @sugara/api db:migrate && bun run --filter @sugara/api test:integration"
+    }
   ],
   "protectedPaths": ["apps/desktop/src-tauri/tauri.conf.json"]
 }
