@@ -3,3 +3,8 @@
 # when the lockfile is regenerated or a non-frozen install runs.
 [install]
 exact = true
+# Resolve only versions published at least 3 days ago (in seconds): hijacked
+# packages are usually taken down within hours. Versions in bun.lock stay as they are.
+# Dependabot waits 3 days by default as well. Do not set a shorter `cooldown` in
+# .github/dependabot.yml, or `bun install` refuses the version in its PRs.
+minimumReleaseAge = 259200
