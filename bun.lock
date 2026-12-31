@@ -164,6 +164,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "@sentry/bundler-plugins@11.23.0": "patches/@sentry%2Fbundler-plugins@11.23.0.patch",
+  },
   "overrides": {
     "@ai-sdk/provider-utils": "4.0.38",
     "@hono/node-server": "2.1.8",

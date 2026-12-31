@@ -72,5 +72,8 @@
     "semver": "7.8.6",
     "cross-spawn": "7.1.2",
     "unzipper": "0.12.5"
+  },
+  "patchedDependencies": {
+    "@sentry/bundler-plugins@11.23.0": "patches/@sentry%2Fbundler-plugins@11.23.0.patch"
   }
 }
