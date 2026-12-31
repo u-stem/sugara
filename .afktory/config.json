@@ -1,5 +1,5 @@
 {
-  "requires": ["docker"],
+  "requires": ["docker", "confinement"],
   "services": ["docker compose -f .afktory/compose.yaml up -d --wait"],
   "setup": ["bun install --frozen-lockfile --ignore-scripts"],
   "checks": [
@@ -10,6 +10,13 @@
     {
       "name": "test-integration",
       "run": "MIGRATION_URL=postgresql://postgres:postgres@127.0.0.1:55322/sugara_test bun run --filter @sugara/api db:migrate && bun run --filter @sugara/api test:integration"
+    }
+  ],
+  "scheduledChecks": [
+    {
+      "name": "依存の脆弱性",
+      "run": "bun audit",
+      "prompt": "`bun audit` が見つけた脆弱性のある依存を、直った版へ上げてください。\n\n- 直すのは、出力にあるものだけにする\n  - ほかの依存は、直すのに要る分のほかは変えない\n- 直接の依存は、それを持つ `package.json` の版を上げる\n- 間接の依存は、引き込む側を上げて直らなければ、ルートの `package.json` の `overrides` で固定する\n  - `overrides` にもうある依存は、その版を上げる\n  - 固定が要らなくなった依存は、`overrides` から外してよい。外した後の `bun audit` で確かめる\n- 版は、`^` や `~` を付けずに固定する\n- メジャー版が上がるときは、その版の変更点を調べ、影響と確かめ方を PR に書く\n- `bunfig.toml` の `minimumReleaseAge` は、変えたり外したりしない\n  - 公開から3日たっていない版しかないときは、上げずに、入れられるようになる日時を書いて終える\n- Dependabot の開いている PR が、同じ依存を直った版へ上げていれば、重ねて上げずに、その PR の番号を書いて終える\n- 脆弱性を `bun audit` の除外で隠さない\n- 直った版がまだないものは、上げずに、そのことを報告する"
     }
   ],
   "protectedPaths": ["apps/desktop/src-tauri/tauri.conf.json"]
