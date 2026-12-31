@@ -1,9 +1,12 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useDelayedLoading } from "../hooks/use-delayed-loading";
 
 describe("useDelayedLoading", () => {
   afterEach(() => {
+    // Vitest globals are off, so Testing Library does not unmount by itself. A hook left
+    // mounted fires its real timer later, possibly after jsdom is torn down.
+    cleanup();
     vi.useRealTimers();
   });
 
