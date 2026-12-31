@@ -10,9 +10,11 @@ const requireFromSentry = createRequire(
   createRequire(import.meta.url).resolve("@sentry/nextjs/package.json"),
 );
 const cjsEntry = requireFromSentry.resolve("@sentry/bundler-plugins/core");
-const esmEntry = cjsEntry.replace(
-  path.join("build", "cjs", "core"),
-  path.join("build", "esm", "core"),
+// require.resolve only follows the "require" condition, so read the "import" one directly.
+const pluginPackageJson = requireFromSentry.resolve("@sentry/bundler-plugins/package.json");
+const esmEntry = path.join(
+  path.dirname(pluginPackageJson),
+  requireFromSentry(pluginPackageJson).exports["./core"].import,
 );
 
 const CHUNKS = path.resolve(".next/static/chunks");
