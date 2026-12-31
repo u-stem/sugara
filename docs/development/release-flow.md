@@ -151,6 +151,13 @@ Vercel `Settings → Environment Variables` で設定、**全て "Sensitive" フ
 | `SENTRY_ENVIRONMENT` / `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Sentry の環境名 (Server は `SENTRY_ENVIRONMENT`→`VERCEL_ENV`→`NODE_ENV`、Client は `NEXT_PUBLIC_SENTRY_ENVIRONMENT`→`NODE_ENV` をフォールバック) |
 | `NODE_ENV` | production |
 
+`SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` がそろうビルドは、`patches/` の `@sentry/bundler-plugins` へのパッチに依存する。ルートの `overrides` が固定する glob 15 に、上流がまだ対応していないため。
+
+- パッチは版ごとに当たる。`@sentry/nextjs` を上げて版がずれると、bun は警告なしでパッチを外す
+- `@sentry/nextjs` を上げたら、`bun.lock` の `@sentry/bundler-plugins` の版を `package.json` の `patchedDependencies` の版と比べる。違えばパッチは外れているので、`apps/web/lib/__tests__/sentry-source-map-upload.test.ts` を流す
+  - 落ちたら、パッチを新しい版で作り直し、`patchedDependencies` を更新する
+  - 通れば、上流が glob 15 に対応しているので、パッチと `patchedDependencies` を消す
+
 ### GitHub Actions (production environment)
 
 `Settings → Environments → production` で:
