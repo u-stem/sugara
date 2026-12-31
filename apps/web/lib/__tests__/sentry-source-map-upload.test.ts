@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 
 // The root `overrides` forces a glob major that @sentry/bundler-plugins does not
 // support, and patches/ adapts the plugin to it. A build without a Sentry token never
-// reaches this code, so only this test notices when a version bump drops the patch.
+// reaches this code, so only this test notices when a version bump drops the patch
+// while it is still needed.
 const requireFromSentry = createRequire(
   createRequire(import.meta.url).resolve("@sentry/nextjs/package.json"),
 );
