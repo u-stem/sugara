@@ -1,0 +1,32 @@
+diff --git a/build/cjs/core/upload-filter.js b/build/cjs/core/upload-filter.js
+index 8759e7f..430055d 100644
+--- a/build/cjs/core/upload-filter.js
++++ b/build/cjs/core/upload-filter.js
+@@ -31,7 +31,10 @@ function createMatcher(patterns, { cwd, dot }) {
+ 		const relative = toGlobRelativePath(cwd, fullpath);
+ 		return matcher.ignored({
+ 			fullpath: () => fullpath,
+-			relative: () => relative
++			relative: () => relative,
++			isDirectory: () => false,
++			isSymbolicLink: () => false,
++			isUnknown: () => false
+ 		});
+ 	};
+ }
+diff --git a/build/esm/core/upload-filter.js b/build/esm/core/upload-filter.js
+index 200dd5e..eb01dd7 100644
+--- a/build/esm/core/upload-filter.js
++++ b/build/esm/core/upload-filter.js
+@@ -29,7 +29,10 @@ function createMatcher(patterns, { cwd, dot }) {
+ 		const relative = toGlobRelativePath(cwd, fullpath);
+ 		return matcher.ignored({
+ 			fullpath: () => fullpath,
+-			relative: () => relative
++			relative: () => relative,
++			isDirectory: () => false,
++			isSymbolicLink: () => false,
++			isUnknown: () => false
+ 		});
+ 	};
+ }
