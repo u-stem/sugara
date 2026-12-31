@@ -5,6 +5,11 @@ import { type ExportOptions, exportTripToExcel } from "../export";
 
 // export.test.ts mocks exceljs, so it cannot notice when a bumped transitive
 // dependency breaks the workbook. This file must keep using the real library.
+//
+// Vitest loads the Node entry (excel.js). The browser entry
+// (dist/exceljs.min.js) ships with its dependencies bundled, so package.json
+// overrides do not reach it and this file does not cover it. glob and minimatch
+// are only loaded here, never called, so only load-time failures are caught.
 
 function makeSchedule(overrides: Partial<ScheduleResponse> = {}): ScheduleResponse {
   return {
