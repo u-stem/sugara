@@ -45,10 +45,10 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "hono": "5.0.5",
-    "undici": "8.12.3",
+    "hono": "5.0.6",
+    "undici": "8.14.1",
     "picomatch": "4.0.7",
-    "postcss": "8.5.34",
+    "postcss": "8.5.35",
     "tmp": "0.2.7",
     "rollup": "4.60.4",
     "defu": "6.1.7",
@@ -64,7 +64,7 @@
     "fast-uri": "3.1.9",
     "browserslist": "4.28.9",
     "proxy-addr": "2.0.8",
-    "source-map-js": "1.2.4",
+    "source-map-js": "1.3.0",
     "sharp": "0.35.5",
     "zod": "4.6.7",
     "glob": "15.0.17",
@@ -74,6 +74,6 @@
     "unzipper": "0.12.5"
   },
   "patchedDependencies": {
-    "@sentry/bundler-plugins@11.23.0": "patches/@sentry%2Fbundler-plugins@11.23.0.patch"
+    "@sentry/bundler-plugins@11.29.0": "patches/@sentry%2Fbundler-plugins@11.29.0.patch"
   }
 }

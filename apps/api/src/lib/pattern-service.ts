@@ -21,8 +21,7 @@ type DayPattern = typeof dayPatterns.$inferSelect;
 type CloneableSchedule = typeof schedules.$inferSelect;
 
 export type CreatePatternResult =
-  | { ok: true; pattern: DayPattern }
-  | { ok: false; error: "pattern_limit_reached" };
+  { ok: true; pattern: DayPattern } | { ok: false; error: "pattern_limit_reached" };
 
 export async function createDayPatternCore(
   tripDayId: string,

@@ -2,14 +2,10 @@
 // Storage: against a mismatched pair every object looks unreferenced.
 
 export type EnvironmentCheck =
-  | { kind: "match" }
-  | { kind: "mismatch"; reason: string }
-  | { kind: "unknown"; reason: string };
+  { kind: "match" } | { kind: "mismatch"; reason: string } | { kind: "unknown"; reason: string };
 
 type Origin =
-  | { kind: "local" }
-  | { kind: "ref"; ref: string }
-  | { kind: "unknown"; reason: string };
+  { kind: "local" } | { kind: "ref"; ref: string } | { kind: "unknown"; reason: string };
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 

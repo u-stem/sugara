@@ -21,8 +21,7 @@ type CreateCandidateInput = z.infer<typeof createScheduleSchema>;
 type Schedule = typeof schedules.$inferSelect;
 
 export type CreateCandidateResult =
-  | { ok: true; schedule: Schedule }
-  | { ok: false; error: "limit_reached" };
+  { ok: true; schedule: Schedule } | { ok: false; error: "limit_reached" };
 
 // Inserts a candidate inside a transaction: enforces the per-trip schedule cap,
 // assigns the next sortOrder under a transaction-scoped advisory lock (#146), and

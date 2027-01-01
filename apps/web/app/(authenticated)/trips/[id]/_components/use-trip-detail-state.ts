@@ -5,13 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { RightPanelTab } from "./right-panel-tabs";
 
 export type MobileContentTab =
-  | "schedule"
-  | "candidates"
-  | "expenses"
-  | "bookmarks"
-  | "activity"
-  | "souvenirs"
-  | "map";
+  "schedule" | "candidates" | "expenses" | "bookmarks" | "activity" | "souvenirs" | "map";
 
 export const MOBILE_SWIPE_TAB_IDS = ["schedule", "candidates", "expenses", "souvenirs"] as const;
 
