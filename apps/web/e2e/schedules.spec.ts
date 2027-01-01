@@ -162,6 +162,8 @@ test.describe("Schedules", () => {
     await page.getByLabel("名前").fill("太宰府天満宮");
     await page.getByRole("button", { name: "予定を追加" }).last().click();
     await expect(page.getByText("太宰府天満宮").last()).toBeVisible();
+    // While the dialog animates out, its submit button and the trigger share this name.
+    await expect(page.getByRole("dialog")).toBeHidden();
 
     await page.getByRole("button", { name: "予定を追加" }).click();
     await page.getByLabel("名前").fill("博多ラーメン");

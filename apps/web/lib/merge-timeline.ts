@@ -1,8 +1,7 @@
 import type { CrossDayEntry, ScheduleResponse } from "@sugara/shared";
 
 export type TimelineItem =
-  | { type: "schedule"; schedule: ScheduleResponse }
-  | { type: "crossDay"; entry: CrossDayEntry };
+  { type: "schedule"; schedule: ScheduleResponse } | { type: "crossDay"; entry: CrossDayEntry };
 
 /**
  * Build a merged timeline of schedules and cross-day entries.

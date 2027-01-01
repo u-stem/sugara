@@ -10,13 +10,7 @@
 // Abstract icon keys resolved to concrete lucide-react components on the web side.
 // Kept abstract here so the shared package stays UI-framework agnostic.
 export type WeatherIcon =
-  | "sun"
-  | "cloud-sun"
-  | "cloud"
-  | "cloud-rain"
-  | "cloud-snow"
-  | "cloud-lightning"
-  | "cloud-fog";
+  "sun" | "cloud-sun" | "cloud" | "cloud-rain" | "cloud-snow" | "cloud-lightning" | "cloud-fog";
 
 // Transcribed JMA telop labels. Not exhaustive of every historical code, but
 // covers the codes that actually appear in the forecast feed; anything missing

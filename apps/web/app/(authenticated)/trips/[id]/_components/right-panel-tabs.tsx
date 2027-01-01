@@ -6,13 +6,7 @@ import { isGuestUser } from "@/lib/guest";
 import { cn } from "@/lib/utils";
 
 export type RightPanelTab =
-  | "candidates"
-  | "activity"
-  | "bookmarks"
-  | "articles"
-  | "expenses"
-  | "souvenirs"
-  | "map";
+  "candidates" | "activity" | "bookmarks" | "articles" | "expenses" | "souvenirs" | "map";
 
 const CHIP_BASE =
   "shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-center text-sm font-medium transition-[colors,transform] active:scale-[0.95]";
