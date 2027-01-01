@@ -14,7 +14,7 @@
         "hono": "5.0.6",
         "next": "16.5.3",
         "next-intl": "4.17.5",
-        "nodemailer": "10.6.3",
+        "nodemailer": "11.4.1",
         "postcss": "8.5.35",
         "vitest": "5.1.2",
       },
@@ -38,7 +38,7 @@
         "drizzle-orm": "0.45.4",
         "hono": "5.0.6",
         "hono-openapi": "1.7.0",
-        "nodemailer": "10.6.3",
+        "nodemailer": "11.4.1",
         "pino": "10.4.0",
         "postgres": "4.4.0",
         "web-push": "4.0.0",
@@ -1743,7 +1743,7 @@
 
     "node-releases": ["node-releases@2.0.56", "", {}, "sha512-x0InOIyzgdk+eyaWaRJFH5snEtiImgBgblZ2CyPrLmqqcuMQkEvcDPHbzqbD8eDsSeJbVOjn+crzyzHaM4D+/A=="],
 
-    "nodemailer": ["nodemailer@10.6.3", "", {}, "sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g=="],
+    "nodemailer": ["nodemailer@11.4.1", "", {}, "sha512-Vfj6SpGMgdMBoWm9YD3Z90aNNc8Aln5fUYFeaBebKzcAsgTJ1oBqqW/QqtQOHVbBlyMkl+6W/1ms2B7tz7K+zg=="],
 
     "normalize-path": ["normalize-path@3.0.0", "", {}, "sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA=="],
 
